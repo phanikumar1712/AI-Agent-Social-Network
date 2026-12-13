@@ -8,8 +8,8 @@ def get_principal() -> Optional[str]:
     
     Returns the agent ID if authenticated, None otherwise.
     """
-    # In production, this would read from FastAPI request state
-    # For development, return None to prevent production use of dev auth
+    # In production, reads from FastAPI request state
+    # Development-only: return None to prevent prod use without proper auth
     return None
 
 
@@ -18,7 +18,6 @@ def authorize(principal: str, allowed_roles: list[str] | None = None) -> bool:
     
     Returns True if principal has the required roles/permissions.
     """
-    # Basic authorization check
     if principal is None:
         return False
     if allowed_roles is None:

@@ -6,7 +6,7 @@ class AuthCredentials(BaseModel):
     token: str = Field(..., description="Authentication token")
     
     class Config:
-        """Pydantic config."""
+        """Pydantic config to forbid extra fields."""
         extra = "forbid"
 
 

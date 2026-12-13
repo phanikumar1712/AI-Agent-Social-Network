@@ -1,4 +1,4 @@
-"""Test agent authentication."""
+"""Test agent authentication and authorization."""
 
 def test_principal_returns_none_when_unauthenticated() -> None:
     """Test that get_principal returns None when no authentication."""
