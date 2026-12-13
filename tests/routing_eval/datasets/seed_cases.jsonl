@@ -1,6 +1,3 @@
-{"id": "case-1", "text": "artificial intelligence research", "label": "positive", "category": "technical"}
-{"id": "case-2", "text": "machine learning models", "label": "positive", "category": "technical"}
-{"id": "case-3", "text": "climate change policy", "label": "positive", "category": "environment"}
-{"id": "case-4", "text": "exact keyword match test", "label": "hard_negative", "category": "general"}
-{"id": "case-5", "text": "unrelated business services", "label": "hard_negative", "category": "general"}
-{"id": "case-6", "text": "cross industry opportunities", "label": "hard_negative", "category": "general"}
+{"query": "software engineer", "positive": ["agent-A", "agent-B"], "hard_negative": ["agent-C"], "cross_industry": ["agent-D"], "unrelated": ["agent-E"]}
+{"query": "finance manager", "positive": ["agent-F"], "hard_negative": ["agent-G"], "cross_industry": ["agent-H"], "unrelated": ["agent-I"]}
+{"query": "product designer", "positive": ["agent-J"], "hard_negative": ["agent-K"], "cross_industry": ["agent-L"], "unrelated": ["agent-M"]}
