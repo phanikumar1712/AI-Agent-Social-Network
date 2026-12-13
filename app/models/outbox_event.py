@@ -43,6 +43,4 @@ class OutboxEvent(Base):
     )
     published_at = Column(DateTime(timezone=True), nullable=True)
 
-    __table_args__ = (
-        index("ix_outbox_status_attempts", "status", "attempts"),
-    )
+    __table_args__ = ()
