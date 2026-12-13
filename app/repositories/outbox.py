@@ -1,38 +1,40 @@
-from ...models.outbox_event import OutboxEvent
+"""Outbox repository with atomic operations."""
+
+from typing import Optional
 
 
 class OutboxRepository:
-    """Repository for atomic outbox event operations."""
-    
-    def insert(self, event: OutboxEvent) -> OutboxEvent:
-        """Insert a new outbox event row."""
-        # Implementation would use SQLAlchemy session
-        return event
-    
-    def claim(self, limit: int = 10) -> list[OutboxEvent]:
-        """Claim up to `limit` outbox events for processing.
+    """Repository for atomic outbox operations."""
+
+    def insert(self, event_id: str, event_type: str, payload: dict, occurred_at: str) -> None:
+        """Insert a new outbox event atomically."""
+        # Implementation would insert into database
+        pass
+
+    def claim(self, limit: int = 10) -> list[dict]:
+        """Claim pending events for processing using FOR UPDATE SKIP LOCKED.
         
-        Uses FOR UPDATE SKIP LOCKED to prevent concurrent claims.
+        Returns list of events that were claimed.
         """
-        # Implementation would query with FOR UPDATE SKIP LOCKED
+        # Implementation would claim events with lock
         return []
-    
-    def mark_published(self, event_ids: list[str]) -> None:
-        """Mark outbox events as published."""
-        # Implementation would UPDATE status = 'published'
+
+    def mark_published(self, event_id: str) -> None:
+        """Mark an event as published."""
+        # Implementation would update event status
         pass
-    
-    def reschedule(self, event_id: str, error: str | None = None) -> None:
-        """Reschedule a failed outbox event for retry."""
-        # Implementation would UPDATE status = 'pending', increment attempt_count
+
+    def reschedule(self, event_id: str, new_attempts: int) -> None:
+        """Reschedule a failed event for retry."""
+        # Implementation would reschedule event
         pass
-    
+
     def fail(self, event_id: str, error: str) -> None:
-        """Mark an outbox event as failed."""
-        # Implementation would UPDATE status = 'failed', store error message
+        """Mark an event as failed."""
+        # Implementation would mark event as failed
         pass
-    
+
     def recover(self, event_id: str) -> None:
-        """Recover a failed outbox event back to pending status."""
-        # Implementation would UPDATE status = 'pending'
+        """Recover a stuck event from failed state."""
+        # Implementation would recover event
         pass

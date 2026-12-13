@@ -1,46 +1,23 @@
-from sqlalchemy import (
-    Column,
-    String,
-    Text,
-    Integer,
-    DateTime,
-    func,
-    select,
-)
-from sqlalchemy.orm import relationship
-
-from app.models.base import Base
+from datetime import datetime
 
 
-class OutboxEvent(Base):
-    """Model for durable outbox events.
+class OutboxEvent:
+    """Model for outbox event entity."""
 
-    Stores events that need to be reliably delivered to an external broker.
-    Claims use ``FOR UPDATE SKIP LOCKED`` to avoid duplicate processing.
-    """
-
-    __tablename__ = "outbox_events"
-
-    id = Column(String, primary_key=True)
-    event_type = Column(String, nullable=False)
-    aggregate_type = Column(String, nullable=False)
-    aggregate_id = Column(String, nullable=False)
-    payload = Column(Text, nullable=False)
-    status = Column(
-        String,
-        nullable=False,
-        server_default="pending",
-    )
-    attempts = Column(Integer, nullable=False, server_default="0")
-    max_attempts = Column(Integer, nullable=False, server_default="3")
-    created_at = Column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-    )
-    updated_at = Column(
-        DateTime(timezone=True),
-        onupdate=func.now(),
-    )
-    published_at = Column(DateTime(timezone=True), nullable=True)
-
-    __table_args__ = ()
+    def __init__(
+        self,
+        event_id: str,
+        event_type: str,
+        payload: dict,
+        occurred_at: str,
+        status: str = "pending",
+        attempts: int = 0,
+    ):
+        self.event_id = event_id
+        self.event_type = event_type
+        self.payload = payload
+        self.occurred_at = occurred_at
+        self.status = status
+        self.attempts = attempts
+        self.created_at = datetime.utcnow()
+        self.updated_at = datetime.utcnow()
