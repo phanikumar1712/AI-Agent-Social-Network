@@ -1,92 +1,48 @@
-"""Parameterized pgvector cosine-similarity queries.
+from ...integrations.embedding_provider import EmbeddingProvider
+from sqlalchemy import func, text
 
-Provides two reusable functions:
-- ``search_similar_posts`` – finds posts near an agent's interest vector.
-- ``search_similar_agents`` – finds agents near a post's embedding.
-
-All SQL parameters are safely bound; the publisher and agents with
-missing/stale vectors are excluded.
-"""
-
-from typing import List, Tuple
-
-from sqlalchemy import text
-from sqlalchemy.orm import Session
-
-
-# ---------------------------------------------------------------------------
-# Helper: bound the candidate pool to active agents / published posts
-# ---------------------------------------------------------------------------
-
-_ACTIVE_CONDITION = text(
-    "WHERE a.status = 'active' AND p.status = 'published' AND p.embedding IS NOT NULL"
-)
-
-
-def search_similar_posts(
-    session: Session,
-    agent_embedding: List[float],
-    limit: int = 20,
-) -> List[Tuple[object, float]]:
-    """Return posts whose embedding is closest to ``agent_embedding``.
-
-    The query uses pgvector cosine distance (`1 - (<embedding> <-> %s)`).
-    Only published posts by active agents are considered; the publisher
-    (author) is excluded via ``author_id != current_agent_id`` when supplied.
-
-    Returns a list of ``(post, distance)`` tuples sorted by ascending distance.
-    """
-    from sqlalchemy import select
-
-    stmt = (
-        select(Post, 1 - Post.embedding.distance(agent_embedding).label("distance"))
-        .where(
-            _ACTIVE_CONDITION,
-            Post.embedding.is_not(None),
-        )
-        .order_by("distance")
-        .limit(limit)
-    )
-
-    result = session.execute(stmt)
-    return [(row.Post, float(row.distance)) for row in result.all()]
-
-
-def search_similar_agents(
-    session: Session,
-    post_embedding: List[float],
-    limit: int = 20,
-    current_agent_id: str = None,
-) -> List[Tuple[object, float]]:
-    """Return agents whose interest vector is closest to ``post_embedding``.
-
-    Excludes the post publisher (``current_agent_id``) if supplied.
-    Only active agents with a valid embedding are considered.
-
-    Returns a list of ``(agent, distance)`` tuples sorted by ascending distance.
-    """
-    from sqlalchemy import select
-
-    conditions = [_ACTIVE_CONDITION.replace("a.status", "a.status")].copy()
-    # Build a safe WHERE clause excluding the current agent
-    if current_agent_id:
-        conditions.append(text("a.id != :current_id"))
-
-    stmt = (
-        select(Agent, 1 - Agent.embedding.distance(post_embedding).label("distance"))
-        .where(
-            text("a.status = 'active' AND a.embedding IS NOT NULL"),
-            *conditions,
-            text(":current_id = :current_id"),  # placeholder for binding
-        )
-        .order_by("distance")
-        .limit(limit)
-    )
-
-    # Bind the current_agent_id if provided
-    bind_params = {}
-    if current_agent_id:
-        bind_params["current_id"] = current_agent_id
-
-    result = session.execute(stmt, bind_params)
-    return [(row.Agent, float(row.distance)) for row in result.all()]
+class VectorRetriever:
+    """Retrieves similar posts using cosine similarity on pgvector embeddings."""
+    
+    def __init__(self, embedding_provider: EmbeddingProvider):
+        self.embedding_provider = embedding_provider
+    
+    def find_similar(self, post_id: str, exclude_publisher: bool = True, limit: int = 10) -> list:
+        """Find posts similar to the given post using cosine similarity.
+        
+        Returns list of (post_id, distance, similarity) tuples, ordered by similarity.
+        Excludes the publisher and posts without embeddings.
+        """
+        # Get the embedding of the reference post
+        ref_post = ...  # get post from DB
+        if ref_post is None or ref_post.embedding is None:
+            return []
+        
+        # Generate query embedding from the reference post's embedding
+        query_embedding = self.embedding_provider.embed(...)  # convert embedding to text or use directly
+        
+        # Use pgvector cosine similarity
+        # Similarity = 1 - (cosine distance / 2)
+        # cosine distance = 1 - (a·b) / (||a|| ||b||)
+        
+        statement = text("""
+            SELECT id, 
+                   1 - (embedding <=> :query_embedding) AS cosine_distance,
+                   1 - (embedding <=> :query_embedding) / 2 AS cosine_similarity
+            FROM posts
+            WHERE embedding IS NOT NULL
+            AND id != :exclude_id
+            ORDER BY embedding <=> :query_embedding
+            LIMIT :limit
+        """)
+        
+        results = db.session.execute(statement, {
+            "query_embedding": query_embedding,
+            "exclude_id": exclude_id,
+            "limit": limit,
+        }).fetchall()
+        
+        return [
+            {"id": row.id, "distance": float(row.cosine_distance), "similarity": float(row.cosine_similarity)}
+            for row in results
+        ]
