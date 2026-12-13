@@ -34,7 +34,9 @@ def test_internal_event():
     data = {
         "event_id": "ev-001",
         "event_type": "post.created",
-        "created_at": "2024-01-01T00:00:00",
+        "occurred_at": "2024-01-01T00:00:00",
+        "aggregate_type": "post",
+        "aggregate_id": "p1",
     }
     obj = InternalEvent(**data)
     assert obj.event_type == "post.created"
@@ -44,13 +46,12 @@ def test_outbound_event():
     data = {
         "event_id": "ev-002",
         "event_type": "post.published",
-        "created_at": "2024-01-01T00:00:00",
-        "delivery_id": "del-1",
+        "occurred_at": "2024-01-01T00:00:00",
         "post_id": "p2",
         "publisher_id": "pub-1",
     }
     obj = OutboundEvent(**data)
-    assert obj.delivery_id == "del-1"
+    assert obj.event_id == "ev-002"
 
 
 def test_webhook_payload():
