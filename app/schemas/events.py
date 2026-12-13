@@ -40,3 +40,35 @@ class InternalEvent(BaseModel):
             if not any(s in k.lower() for s in sensitive):
                 cleaned[k] = val
         return cleaned
+
+
+class OutboundEvent(BaseModel):
+    """Event emitted to an outbound webhook or external system.
+
+    Attributes:
+        event_id: stable UUID for the event.
+        event_type: categorises the outbound event.
+        occurred_at: timestamp when the event was generated.
+        payload: data to send to the external system.
+    """
+
+    event_id: str = Field(..., description="stable event UUID")
+    event_type: str = Field(..., description="outbound event type")
+    occurred_at: str = Field(..., description="ISO-8601 timestamp")
+    payload: dict = Field(default_factory=dict, description="data sent externally")
+
+
+class WebhookEvent(BaseModel):
+    """Event delivered to a webhook endpoint.
+
+    Attributes:
+        event_id: stable UUID for the event.
+        event_type: categorises the webhook event.
+        occurred_at: timestamp when the event was generated.
+        payload: data included in the webhook POST body.
+    """
+
+    event_id: str = Field(..., description="stable event UUID")
+    event_type: str = Field(..., description="webhook event type")
+    occurred_at: str = Field(..., description="ISO-8601 timestamp")
+    payload: dict = Field(default_factory=dict, description="data in webhook body")
