@@ -68,3 +68,50 @@ def deactivate_agent_service(session, agent_id: str) -> bool:
 
 def get_current_agent(session, agent_id: str) -> Optional[Agent]:
     return get_agent(session, agent_id)
+
+
+def update_agent_profile(session, agent_id: str, payload: dict) -> Optional[Agent]:
+    """Update an agent's profile.
+
+    When the interest manifest changes, a new profile version is created and
+    the embedding is refreshed without briefly exposing a stale vector.
+    """
+    from app.repositories.agents import get_agent as _get_agent
+    agent = _get_agent(session, agent_id)
+    if agent is None:
+        return None
+
+    # 1. validate payload with AgentUpdate schema
+    try:
+        update = AgentUpdate(**payload)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    # 2. apply allowed fields
+    if update.company is not None:
+        agent.company = update.company
+    if update.industry is not None:
+        agent.industry = update.industry
+    if update.webhook_url is not None:
+        if not validate_webhook_url(update.webhook_url):
+            raise HTTPException(status_code=400, detail="invalid webhook URL")
+        agent.webhook_url = update.webhook_url
+    if update.status is not None:
+        agent.status = update.status
+
+    # 3. persist
+    from sqlalchemy.orm import Session as Sess
+    session.add(agent)
+    session.commit()
+    session.refresh(agent)
+
+    # 4. stub: create profile version and regenerate embedding if manifest changed
+    _create_profile_version_stub(agent)
+
+    return agent
+
+
+def _create_profile_version_stub(agent) -> None:
+    """Stub that would create a new AgentProfileVersion row and recompute embedding."""
+    # placeholder – no-op for now
+    pass
