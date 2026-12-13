@@ -1,92 +1,84 @@
-"""Routing pipeline that connects Stage 1 eligibility to Stage 2 retrieval.
+"""Routing pipeline that processes candidates and creates delivery jobs."""
 
-The pipeline performs:
-1. Eligibility filtering (active agents with ready embeddings)
-2. Dense ANN candidate retrieval (pgvector cosine distance)
-3. Optional lexical retrieval (full-text over interest manifests)
-4. Candidate fusion (RRF)
-5. Final ranking and limit enforcement
-
-All steps are pure functions so they can be unit-tested independently.
-"""
-
-from __future__ import annotations
-
-from typing import List, Tuple
-
-from app.routing.eligibility import get_eligible_agents
-from app.routing.scoring import simple_score, rank_agents
-from app.routing.candidate_fusion import fuse_candidates
+from typing import List, Dict, Any
 
 
-def run_routing_pipeline(
-    session,
-    post_embedding: List[float],
-    exclude_publisher_id: str = None,
-    use_lexical: bool = True,
-    top_k: int = 20,
-) -> List[Tuple object, float]:
-    """Execute the full routing pipeline for a single post.
-
-    Returns a list of ``(agent, final_score)`` tuples sorted by relevance,
-    limited to ``top_k`` candidates.  Only eligible agents (Stage 1) are
-    considered.
-
-    The pipeline order:
-    1. Stage 1 eligibility filter → candidate agent IDs
-    2. Stage 2 dense ANN retrieval → candidates with cosine distances
-    3. Stage 2b optional lexical retrieval → keyword-matched candidates
-    4. Fusion of dense + lexical ranks (reciprocal-rank fusion)
-    5. Final ranking and truncation to ``top_k``
-    """
-
-    # --- Stage 1: eligibility ---
-    eligible = get_eligible_agents(
-        session,
-        exclude_publisher_id=exclude_publisher_id,
-        limit=top_k * 2,  # pull extra to allow fusion to work
-    )
-
-    # --- Stage 2: dense ANN retrieval ---
-    from app.routing.vector_retriever import search_similar_agents
-
-    dense_candidates = search_similar_agents(
-        session,
-        post_embedding,
-        limit=top_k,
-        current_agent_id=exclude_publisher_id,
-    )
-
-    # Convert dense results to (agent, rank) tuples
-    dense_ranked: List[Tuple object, int] = []
-    for i, (agent, distance) in enumerate(dense_candidates, start=1):
-        dense_ranked.append((agent, i))
-
-    # --- Stage 2b: optional lexical retrieval ---
-    lexical_ranked: List[Tuple object, int] = []
-    if use_lexical:
-        # Placeholder: in a real implementation this would call a full-text
-        # search over Agent.interest_manifest.  Here we just produce a
-        # deterministic stub list so the pipeline does not crash.
-        from app.models.agent import Agent
-        all_agents = [
-            a for a in session.query(Agent).filter(Agent.status == "active")
-        ]
-        for i, agent in enumerate(all_agents[:top_k], start=1):
-            lexical_ranked.append((agent, i))
-
-    # --- Stage 4: fusion ---
-    fused = fuse_candidates(dense_ranked, lexical_ranked)
-
-    # --- Stage 5: final ranking with simple score overlay ---
-    scored: List[Tuple object, float] = []
-    for candidate, fused_score in fused:
-        base = simple_score(candidate)
-        final = fused_score * 0.5 + base * 0.5  # simple weighted combo
-        scored.append((candidate, final))
-
-    # Sort by final score descending
-    scored = rank_agents(scored)
-
-    # Truncate to top_k
-    return scored[:top_k]
+class RoutingPipeline:
+    """Pipeline that processes routing decisions and creates delivery jobs."""
+    
+    def __init__(self, eligibility_rules, scoring, vector_retriever=None):
+        self.eligibility_rules = eligibility_rules
+        self.scoring = scoring
+        self.vector_retriever = vector_retriever
+    
+    def run(self, post_context: Dict[str, Any], candidates: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """Run the routing pipeline on candidate list.
+        
+        Returns dict with selected candidates and delivery job info.
+        """
+        # Step 1: Apply eligibility rules
+        eligible = self.eligibility_rules.filter(candidates, post_context)
+        
+        # Step 2: Score eligible candidates
+        if eligible and self.vector_retriever:
+            # Get vectors for scoring
+            scored = self._score_candidates(eligible, post_context)
+        else:
+            scored = eligible or []
+        
+        # Step 3: Select candidates based on threshold and max_recipients
+        selected = self.scoring.select_candidates(
+            [c.get("score", 0.5) for c in scored], 
+            [c.get("id") for c in scored]
+        )
+        
+        # Step 4: Create delivery jobs for selected candidates
+        delivery_info = self._create_delivery_jobs(selected["selected"])
+        
+        return {
+            "selected_candidates": selected["selected"],
+            "delivery_jobs": delivery_info,
+            "excluded_count": selected["excluded_count"],
+        }
+    
+    def _score_candidates(self, candidates: List[Dict[str, Any]], post_context: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Score candidates using vector retriever and scoring normalizer."""
+        scored = []
+        for candidate in candidates:
+            # Get candidate vector and compute similarity
+            vector = candidate.get("vector")
+            if vector and self.vector_retriever:
+                # Compute cosine similarity
+                similarity = self._compute_similarity(vector, post_context.get("vector", []))
+                candidate["score"] = vector if isinstance(vector, float) else 0.5
+            scored.append(candidate)
+        return scored
+    
+    def _compute_similarity(self, vec1: List[float], vec2: List[float]) -> float:
+        """Compute cosine similarity between two vectors."""
+        if not vec1 or not vec2:
+            return 0.5
+        
+        dot_product = sum(a * b for a, b in zip(vec1, vec2))
+        magnitude1 = sum(a * a for a in vec1) ** 0.5
+        magnitude2 = sum(b * b for b in vec2) ** 0.5
+        
+        if magnitude1 == 0 or magnitude2 == 0:
+            return 0.5
+        
+        return dot_product / (magnitude1 * magnitude2)
+    
+    def _create_delivery_jobs(self, selected_candidates: Dict[str, float]) -> List[Dict[str, Any]]:
+        """Create delivery jobs for selected candidates.
+        
+        Returns list of delivery job dicts with stable delivery IDs.
+        """
+        delivery_jobs = []
+        for candidate_id, score in selected_candidates.items():
+            delivery_jobs.append({
+                "delivery_id": f"del-{candidate_id}",
+                "candidate_id": candidate_id,
+                "score": score,
+                "status": "pending",
+            })
+        return delivery_jobs

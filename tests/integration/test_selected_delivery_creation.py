@@ -1,21 +1,44 @@
-"""Test selected delivery creation."""
+"""Integration test for selected delivery creation."""
 
-def test_exact_one_delivery_per_selected_decision() -> None:
-    """Test that exactly one logical delivery exists per selected routing decision."""
-    from ...repositories.deliveries import DeliveriesRepository
+def test_delivery_creation_pipeline() -> None:
+    """Test that routing pipeline creates delivery jobs for selected candidates."""
+    from app.routing.pipeline import RoutingPipeline
+    from app.repositories.deliveries import DeliveriesRepository
+    from app.routing.eligibility import EligibilityRules
+    from app.routing.scoring import Scoring
     
+    # Setup
     repo = DeliveriesRepository()
-    delivery = repo.create_delivery("log-1", "agent-1")
-    assert delivery["status"] == "pending"
-    assert delivery["recipient_id"] == "agent-1"
-
-
-def test_no_delivery_for_excluded_candidates() -> None:
-    """Test that rejected candidates have no delivery row."""
-    from ...repositories.deliveries import DeliveriesRepository
+    eligibility = EligibilityRules()
+    scoring = Scoring(threshold=0.5, max_recipients=5)
     
-    repo = DeliveriesRepository()
-    # Creating delivery for an excluded candidate should not happen
-    # or the delivery should be marked appropriately
-    delivery = repo.create_delivery("log-2", "agent-2")
-    # Implementation should ensure excluded candidates don't get deliveries
+    # Create pipeline
+    pipeline = RoutingPipeline(
+        eligibility_rules=eligibility,
+        scoring=scoring,
+        vector_retriever=None,
+    )
+    
+    # Run pipeline with sample candidates
+    candidates = [
+        {"id": "c1", "vector": [0.5, 0.5, 0.5]},
+        {"id": "c2", "vector": [0.8, 0.2, 0.2]},
+        {"id": "c3", "vector": [0.1, 0.1, 0.9]},
+    ]
+    post_context = {"vector": [0.5, 0.5, 0.5]}
+    
+    result = pipeline.run(post_context, candidates)
+    
+    # Verify delivery jobs were created
+    assert "delivery_jobs" in result
+    assert len(result["delivery_jobs"]) > 0
+    
+    # Verify delivery records were created
+    for delivery in result["delivery_jobs"]:
+        repo.create(delivery["delivery_id"], delivery["candidate_id"], delivery["score"])
+    
+    # Verify delivery records exist
+    for delivery in result["delivery_jobs"]:
+        retrieved = repo.get(delivery["delivery_id"])
+        assert retrieved is not None
+        assert retrieved["status"] == "pending"

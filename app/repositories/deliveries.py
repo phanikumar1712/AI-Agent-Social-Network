@@ -1,26 +1,46 @@
-from ...models.delivery import Delivery
+"""Deliveries repository for managing webhook delivery records."""
+
+from typing import Dict, Any, List
 
 
 class DeliveriesRepository:
-    """Repository for webhook delivery records."""
+    """Repository for managing webhook delivery records."""
     
-    def create_delivery(self, event_id: str, recipient_id: str, endpoint: str) -> Delivery:
-        """Create a new delivery record."""
-        return Delivery(id="del-1", event_id=event_id, recipient_id=recipient_id, endpoint=endpoint)
+    def __init__(self):
+        self._deliveries: Dict[str, Dict[str, Any]] = {}
     
-    def claim_due(self, limit: int = 10) -> list[Delivery]:
-        """Claim due delivery jobs for processing."""
-        # Implementation would query for deliveries with status 'pending'
-        return []
+    def create(self, delivery_id: str, candidate_id: str, score: float) -> Dict[str, Any]:
+        """Create a new delivery record.
+        
+        Returns the created delivery dict.
+        """
+        delivery = {
+            "delivery_id": delivery_id,
+            "candidate_id": candidate_id,
+            "score": score,
+            "status": "pending",
+            "attempts": 0,
+            "created_at": "2024-01-01T00:00:00",  # Mock timestamp
+        }
+        self._deliveries[delivery_id] = delivery
+        return delivery
     
-    def record_result(self, delivery_id: str, result: dict) -> None:
-        """Record the result of a delivery attempt."""
-        # Implementation would update delivery status and record result
-        pass
+    def get(self, delivery_id: str) -> Dict[str, Any] | None:
+        """Retrieve a delivery record by ID.
+        
+        Returns delivery dict if found, None otherwise.
+        """
+        return self._deliveries.get(delivery_id)
     
-    def record_attempt(self, delivery_id: str, attempt_number: int, 
-                       status_code: int | None, outcome: str, 
-                       error_class: str | None, response_excerpt: str | None = None) -> None:
-        """Record a delivery attempt in the attempt history."""
-        # Implementation would append to delivery.attempts
-        pass
+    def update_status(self, delivery_id: str, status: str, attempts: int = 0) -> None:
+        """Update delivery status and attempt count."""
+        if delivery_id in self._deliveries:
+            self._deliveries[delivery_id]["status"] = status
+            self._deliveries[delivery_id]["attempts"] = attempts
+    
+    def get_pending(self) -> List[Dict[str, Any]]:
+        """Get all pending deliveries."""
+        return [
+            d for d in self._deliveries.values() 
+            if d["status"] == "pending"
+        ]
