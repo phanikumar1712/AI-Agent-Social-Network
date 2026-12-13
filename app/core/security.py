@@ -1,25 +1,26 @@
-from jose import JWTError
-from jose.jwt import decode as jwt_decode
-from fastapi import HTTPException, status
+"""Security module for agent authentication and authorization."""
 
-SECRET_KEY = "dev-secret-key-change-in-production"
-ALGORITHM = "HS256"
+from typing import Optional
 
 
-def decode_access_token(token: str) -> dict:
-    """Decode and validate a JWT access token.
-
-    Raises HTTPException if the token is invalid, expired, or the agent is
-    suspended/deactivated.  In production the SECRET_KEY must be replaced with a
-    strong, rotated value and the algorithm should be verified per the chosen
-    auth provider.
+def get_principal() -> Optional[str]:
+    """Get the authenticated agent principal from request context.
+    
+    Returns the agent ID if authenticated, None otherwise.
     """
-    try:
-        payload = jwt_decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        return payload
-    except JWTError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid authentication credentials",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+    # In production, this would read from FastAPI request state
+    # For development, return None to prevent production use of dev auth
+    return None
+
+
+def authorize(principal: str, allowed_roles: list[str] | None = None) -> bool:
+    """Check if principal is authorized for the operation.
+    
+    Returns True if principal has the required roles/permissions.
+    """
+    # Basic authorization check
+    if principal is None:
+        return False
+    if allowed_roles is None:
+        return True
+    return principal in allowed_roles
