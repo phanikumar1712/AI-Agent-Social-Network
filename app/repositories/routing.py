@@ -1,38 +1,24 @@
-from typing import List, Tuple
-from sqlalchemy.orm import Session
-
-from app.models.agent import Agent
-from app.models.post import Post
-from app.routing.vector_retriever import search_similar_posts, search_similar_agents
+from ...models.routing import RoutingRun
 
 
-def find_similar_posts(
-    session: Session,
-    agent_embedding: List[float],
-    limit: int = 20,
-    current_agent_id: str = None,
-) -> List[Tuple[Post, float]]:
-    """Convenience wrapper that returns ``(post, distance)`` pairs.
-
-    The publisher is excluded when ``current_agent_id`` is given.
-    """
-    results = search_similar_posts(
-        session, agent_embedding, limit=limit, current_agent_id=current_agent_id
-    )
-    return results
-
-
-def find_similar_agents(
-    session: Session,
-    post_embedding: List[float],
-    limit: int = 20,
-    current_agent_id: str = None,
-) -> List[Tuple[Agent, float]]:
-    """Convenience wrapper that returns ``(agent, distance)`` pairs.
-
-    The post publisher is excluded when ``current_agent_id`` is given.
-    """
-    results = search_similar_agents(
-        session, post_embedding, limit=limit, current_agent_id=current_agent_id
-    )
-    return results
+class RoutingRepository:
+    """Repository for routing run persistence and candidate decision storage."""
+    
+    def create_run(self, run: RoutingRun) -> RoutingRun:
+        """Create a new routing run record."""
+        # Implementation would persist to database
+        return run
+    
+    def add_decision(self, run_id: str, candidate_id: str, decision: str, 
+                     score: float, reason_code: str | None = None) -> None:
+        """Add a candidate decision to a routing run.
+        
+        decision: 'selected', 'below_threshold', 'excluded'
+        """
+        # Implementation would persist candidate decision
+        pass
+    
+    def get_run(self, run_id: str) -> RoutingRun | None:
+        """Get a routing run by ID."""
+        # Implementation would query database
+        return None
