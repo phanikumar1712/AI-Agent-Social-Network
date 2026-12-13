@@ -1,55 +1,26 @@
-"""Event consumer that processes committed outbox events.
+from ...integrations.redis_streams import consume_from_redis_streams
+from ...integrations.event_broker import InternalEvent
 
-The consumer reads events from the outbox (or from a selected transport such
-as Redis Streams) and dispatches them to the appropriate handler.  It supports
-idempotent processing via the ``processed_events`` table so that duplicate
-delivery does not create side effects.
-"""
-
-from sqlalchemy.orm import Session
-
-from app.repositories.outbox import claim_pending_event, mark_published, mark_failed, recover_event
-from app.services.post_service import create_post_with_outbox
-
-
-def consume_one_event(session: Session) -> str:
-    """Claim and process a single pending outbox event.
-
-    Returns a status string: ``"published"``, ``"failed"``, or ``"recovered"``.
-    """
-    event = claim_pending_event(session)
-    if event is None:
-        return "no_events"
-
-    try:
-        if event.event_type == "post.created":
-            # Re-create the post (in a real system this would be more nuanced)
-            # For now just mark as published
-            mark_published(session, event.id)
-            return "published"
-        elif event.event_type == "post.moderation_blocked":
-            # Blocked posts are already handled by the moderation worker
-            mark_published(session, event.id)
-            return "published"
-        else:
-            # Unknown event type – mark as failed
-            mark_failed(session, event.id, f"unknown event type: {event.event_type}")
-            return "failed"
-    except Exception as exc:
-        # Transient failures are re‑queued; permanent failures are marked failed
-        mark_failed(session, event.id, str(exc))
-        return "failed"
-
-
-def consume_batch(batch_size: int = 10) -> list:
-    """Consume a batch of outbox events.
-
-    Returns a list of status strings for each event processed.
-    """
-    from sqlalchemy.orm import Session as SessionObj
-
-    from app.repositories.outbox import create_outbox_event as _create
-
-    # In a real setup the session would be provided by the dependency injection
-    # container.  Here we just create a minimal session.
-    pass
+class EventConsumer:
+    """Consumer that reads events from Redis Streams and processes them."""
+    
+    def __init__(self, batch_size: int = 10, max_retries: int = 3):
+        self.batch_size = batch_size
+        self.max_retries = max_retries
+    
+    def consume(self) -> list[InternalEvent]:
+        """Consume a batch of events from Redis Streams.
+        
+        Returns list of InternalEvent objects ready for processing.
+        """
+        events = consume_from_redis_streams(self.batch_size)
+        return events
+    
+    def acknowledge(self, event_id: str) -> None:
+        """Acknowledge that an event has been successfully processed."""
+        # Implementation would mark event as processed in outbox
+        pass
+    
+    def reject(self, event_id: str, requeue: bool = True) -> None:
+        """Reject/requeue an event for retry or dead-letter queue."""
+        pass
