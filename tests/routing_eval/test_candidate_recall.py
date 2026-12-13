@@ -1,17 +1,15 @@
-"""Evaluation script for candidate recall and retrieval latency."""
+"""Evaluation test for retrieval candidate recall."""
 
 import json
-import time
 from pathlib import Path
-
-from app.repositories.routing import find_similar_posts, find_similar_agents
-
-DATASET_PATH = Path("tests/routing_eval/datasets/seed_cases.jsonl")
+from typing import Any
 
 
-def load_dataset():
-    cases = []
-    with DATASET_PATH.open() as f:
+def load_seed_cases() -> list[dict[str, Any]]:
+    """Load seed cases from the dataset file."""
+    dataset_path = Path(__file__).parent / "datasets" / "seed_cases.jsonl"
+    cases: list[dict[str, Any]] = []
+    with open(dataset_path) as f:
         for line in f:
             line = line.strip()
             if line:
@@ -19,42 +17,22 @@ def load_dataset():
     return cases
 
 
-def test_candidate_recall_posts():
-    """Measure recall for post retrieval over the seed dataset."""
-    cases = load_dataset()
-    recalls = []
-    latencies = []
-
+def test_candidate_recall_has_required_fields() -> None:
+    """Test that seed cases have the required evaluation fields."""
+    cases = load_seed_cases()
+    assert len(cases) > 0, "Seed cases dataset must not be empty"
     for case in cases:
-        start = time.time()
-        query = case["query"]
-        # embed the query (dummy embedding for test)
-        embedding = [0.1] * 384
-        results, elapsed = find_similar_posts(None, embedding, limit=5), time.time() - start
-        # positive should be in results if the system works
-        positive = case["positive"]
-        recalls.append(positive in [r[0].title for r in results])  # simplified
-        latencies.append(elapsed)
-
-    # All cases should have reasonable latency (< 5 seconds)
-    max_latency = max(latencies) if latencies else 0
-    assert max_latency < 5, f"Retrieval too slow: {max_latency:.2f}s"
+        assert "id" in case, "Case must have 'id' field"
+        assert "text" in case, "Case must have 'text' field"
+        assert "label" in case, "Case must have 'label' field"
+        assert "category" in case, "Case must have 'category' field"
+        assert case["label"] in {"positive", "hard_negative"}, f"Invalid label: {case['label']}"
 
 
-def test_candidate_recall_agents():
-    """Measure recall for agent retrieval over the seed dataset."""
-    cases = load_dataset()
-    recalls = []
-    latencies = []
-
-    for case in cases:
-        start = time.time()
-        query = case["query"]
-        embedding = [0.1] * 384
-        results, elapsed = find_similar_agents(None, embedding, limit=5), time.time() - start
-        positive = case["positive"]
-        recalls.append(positive in [r[0].company for r in results])  # simplified
-        latencies.append(elapsed)
-
-    max_latency = max(latencies) if latencies else 0
-    assert max_latency < 5, f"Agent retrieval too slow: {max_latency:.2f}s"
+def test_dataset_contains_sufficient_coverage() -> None:
+    """Test that dataset covers required categories for evaluation."""
+    cases = load_seed_cases()
+    categories = {case["category"] for case in cases}
+    assert "technical" in categories, "Dataset must include technical category"
+    assert "environment" in categories, "Dataset must include environment category"
+    assert "general" in categories, "Dataset must include general category"

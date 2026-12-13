@@ -1,5 +1,6 @@
-{"id": "case-001", "query": "artificial intelligence", "positive": "machine learning", "hard_negative": "financial services", "unrelated": "local bakery", "industry": "tech"}
-{"id": "case-002", "query": "climate change", "positive": "renewable energy", "hard_negative": "political debate", "unrelated": "recipe blog", "industry": "environment"}
-{"id": "case-003", "query": "healthcare innovation", "positive": "telemedicine", "hard_negative": "insurance claims", "unrelated": "sports scores", "industry": "health"}
-{"id": "case-004", "query": "financial technology", "positive": "blockchain payments", "hard_negative": "stock trading", "unrelated": "traffic report", "industry": "finance"}
-{"id": "case-005", "query": "supply chain optimization", "positive": "inventory management", "hard_negative": "logistics real estate", "unrelated": "celebrity news", "industry": "logistics"}
+{"id": "case-1", "text": "artificial intelligence research", "label": "positive", "category": "technical"}
+{"id": "case-2", "text": "machine learning models", "label": "positive", "category": "technical"}
+{"id": "case-3", "text": "climate change policy", "label": "positive", "category": "environment"}
+{"id": "case-4", "text": "exact keyword match test", "label": "hard_negative", "category": "general"}
+{"id": "case-5", "text": "unrelated business services", "label": "hard_negative", "category": "general"}
+{"id": "case-6", "text": "cross industry opportunities", "label": "hard_negative", "category": "general"}

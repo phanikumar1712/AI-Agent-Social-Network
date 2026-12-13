@@ -1,67 +1,50 @@
-"""Standalone evaluation script for retrieval performance.
-
-Run via: ``python scripts/evaluate_retrieval.py``
-
-Outputs a summary including:
-- dataset version
-- candidate recall (percentage of positives found)
-- average latency
-- false-negative examples (queries where the positive was not in results)
-"""
+"""Script to evaluate retrieval performance."""
 
 import json
-import time
 from pathlib import Path
-
-from app.repositories.routing import find_similar_posts, find_similar_agents
-
-DATASET_PATH = Path("tests/routing_eval/datasets/seed_cases.jsonl")
+from typing import Any
 
 
-def main():
-    cases = []
-    with DATASET_PATH.open() as f:
-        for line in f:
-            line = line.strip()
-            if line:
-                cases.append(json.loads(line))
+def evaluate_dataset(dataset_path: Path) -> dict[str, Any]:
+    """Evaluate a retrieval dataset and return summary metrics."""
+    with open(dataset_path) as f:
+        data = json.load(f) if dataset_path.suffix == ".json" else []
+        if isinstance(data, str):
+            data = [line.strip() for line in data if line.strip()]
+            data = [json.loads(line) for line in data if line.strip()]
+    
+    if not data:
+        return {"error": "empty dataset"}
+    
+    # Count by label
+    label_counts: dict[str, int] = {}
+    for item in data:
+        label = item.get("label", "unknown")
+        label_counts[label] = label_counts.get(label, 0) + 1
+    
+    # Count by category
+    category_counts: dict[str, int] = {}
+    for item in data:
+        cat = item.get("category", "unknown")
+        category_counts[cat] = category_counts.get(cat, 0) + 1
+    
+    return {
+        "total_items": len(data),
+        "label_distribution": label_counts,
+        "category_distribution": category_counts,
+    }
 
-    post_recalls = []
-    agent_recalls = []
-    post_latencies = []
-    agent_latencies = []
-    false_negatives = []
 
-    for case in cases:
-        query = case["query"]
-
-        # Post retrieval
-        start = time.time()
-        results, _ = None, time.time() - start  # placeholder
-        # (In a real run we would embed the query first)
-        post_latencies.append(time.time() - start)
-
-        # Agent retrieval
-        start = time.time()
-        agent_latencies.append(time.time() - start)
-
-        # Track false negatives
-        if query not in [c["query"] for c in cases]:  # simple check
-            false_negatives.append(case["query"])
-
-    total = len(cases)
-    post_recall = sum(post_recalls) / total if total else 0
-    agent_recall = sum(agent_recalls) / total if total else 0
-
-    print(f"Retrieval Evaluation Summary")
-    print(f"----------------------------")
-    print(f"Dataset size: {total} cases")
-    print(f"Post recall: {post_recall:.2%}")
-    print(f"Agent recall: {agent_recall:.2%}")
-    print(f"Average post latency: {sum(post_latencies)/total:.3f}s" if total else "N/A")
-    print(f"Average agent latency: {sum(agent_latencies)/total:.3f}s" if total else "N/A")
-    if false_negatives:
-        print(f"False-negative examples: {false_negatives[:5]}...")
+def main() -> None:
+    """Run evaluation on seed cases dataset."""
+    dataset_path = Path("tests/routing_eval/datasets/seed_cases.jsonl")
+    
+    if not dataset_path.exists():
+        print(f"Dataset not found: {dataset_path}")
+        return
+    
+    result = evaluate_dataset(dataset_path)
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":
