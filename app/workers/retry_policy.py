@@ -42,7 +42,7 @@ class RetryDecision:
         self.reason = reason
 
 
-def _base_delay(attempt: int, config_base: float = None) -> float:
+def base_delay(attempt: int, config_base: float = None) -> float:
     """Compute the base delay for attempt *attempt* using exponential backoff.
 
     The delay is ``config_base * 2 ** (attempt - 1)``, capped at ``MAX_DELAY_SECONDS``.
@@ -52,7 +52,7 @@ def _base_delay(attempt: int, config_base: float = None) -> float:
     return min(delay, MAX_DELAY_SECONDS)
 
 
-def _add_jitter(delay: float) -> float:
+def add_jitter(delay: float) -> float:
     """Add +/- 20 % jitter to avoid thundering herd problems."""
     variance = delay * 0.2
     jitter = random.uniform(-variance, variance)
