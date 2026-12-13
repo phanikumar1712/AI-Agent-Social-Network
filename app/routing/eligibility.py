@@ -1,11 +1,11 @@
-from app.core.config import RetrievalConfig
-
-
 class EligibilityRules:
     """Determine agent eligibility for routing based on platform policies."""
     
-    def __init__(self, config: RetrievalConfig | None = None):
-        self.config = config or RetrievalConfig()
+    def __init__(self, config: object | None = None):
+        self.config = config or {
+            "blocked_industries": set(),
+            "blocked_platforms": set(),
+        }
     
     def is_eligible(self, agent: dict, blocked_industries: set | None = None, 
                     blocked_platforms: set | None = None) -> bool:

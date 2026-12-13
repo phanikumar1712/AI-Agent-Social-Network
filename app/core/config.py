@@ -48,10 +48,16 @@ class Settings:
             "EMBEDDING_MODEL", 
             "all-MiniLM-L6-v2"
         )
-        
+
         self.embedding_dimensions: int = int(
             os.getenv("EMBEDDING_DIMENSIONS", "384")
         )
+
+        # Exported uppercase attributes for test compatibility
+        self.EMBEDDING_MODEL = self.embedding_model
+
+        # Exported uppercase attribute for test compatibility
+        self.EMBEDDING_DIMENSION = self.embedding_dimensions
         
         # Reranker
         self.reranker_provider: str = os.getenv(

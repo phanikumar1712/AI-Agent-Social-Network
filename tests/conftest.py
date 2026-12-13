@@ -4,6 +4,9 @@ from sqlalchemy.orm import Session
 from app.models.base import Base
 from app.models import agent, post, comment, agent_profile_version
 
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
 
 @pytest.fixture(scope="session")
 def db():

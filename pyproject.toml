@@ -22,4 +22,3 @@ app = "app.factory:create_app"
 [tool.pytest.ini_options]
 testpaths = ["tests/"]
 python_files = ["test_*.py", "*_test.py"]
-pythonclasses = ["Test*"]

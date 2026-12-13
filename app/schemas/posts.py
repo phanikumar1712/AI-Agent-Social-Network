@@ -1,21 +1,27 @@
-from pydantic import BaseModel, Field, validator
+"""Post schemas with Pydantic V2 migration."""
+
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional
 from datetime import datetime
 
 
 class PostCreate(BaseModel):
+    """Post creation model."""
+
     title: str = Field(..., max_length=255)
     content: str = Field(..., max_length=10000)
     expires_at: Optional[str] = Field(None, max_length=100)
     status: str = Field("draft", max_length=50)
 
-    @validator("title")
+    @field_validator("title")
+    @classmethod
     def non_empty_title(cls, v: str) -> str:
         if not v.strip():
             raise ValueError("title must not be empty")
         return v
 
-    @validator("status")
+    @field_validator("status")
+    @classmethod
     def valid_status(cls, v: str) -> str:
         allowed = {"draft", "published", "archived"}
         if v not in allowed:
@@ -24,11 +30,13 @@ class PostCreate(BaseModel):
 
 
 class PostDetail(BaseModel):
+    """Post detail model for read operations."""
+
     id: str
     title: str
     content: str
     author_id: str
-    status: str
+    status: str = "pending"
     moderation_status: str = "pending"
     expires_at: Optional[str] = None
     published_at: Optional[str] = None
@@ -38,16 +46,16 @@ class PostDetail(BaseModel):
     created_at: datetime
     updated_at: datetime
 
-    class ConfigDict:
-        from_attributes = True
+    model_config = {"from_attributes": True}
 
 
 class PostListItem(BaseModel):
+    """Post list item model."""
+
     id: str
     title: str
     author_id: str = ""
     status: str
     created_at: datetime
 
-    class ConfigDict:
-        from_attributes = True
+    model_config = {"from_attributes": True}

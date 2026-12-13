@@ -1,8 +1,11 @@
+"""Webhook schemas with Pydantic V2 migration."""
+
 from pydantic import BaseModel, Field
 
 
 class PostMatchWebhook(BaseModel):
     """Canonical webhook payload for post match events."""
+
     event_id: str = Field(..., description="Unique event identifier")
     event_type: str = Field(..., description="Event type name")
     created_at: str = Field(..., description="Timestamp when event was created")
@@ -17,9 +20,7 @@ class PostMatchWebhook(BaseModel):
         ..., description="Publisher summary with name and ID"
     )
 
-    class Config:
-        """Pydantic config."""
-        extra = "forbid"
+    model_config = {"extra": "forbid"}
 
     def __contains__(self, key: str) -> bool:
         """Support "in" operator for model fields."""
@@ -38,21 +39,19 @@ class PostMatchWebhook(BaseModel):
 
 class WebhookPayload(BaseModel):
     """Webhook payload model."""
+
     event: str = Field(..., description="Event type name")
     data: dict = Field(..., description="Webhook payload data")
 
-    class Config:
-        """Pydantic config."""
-        extra = "forbid"
+    model_config = {"extra": "forbid"}
 
 
 class WebhookSecretRotation(BaseModel):
     """Webhook secret rotation model."""
+
     agent_id: str = Field(..., description="Agent ID associated with secret rotation")
     new_secret_ciphertext: str = Field(
         ..., description="Encrypted secret for new webhook"
     )
 
-    class Config:
-        """Pydantic config."""
-        extra = "forbid"
+    model_config = {"extra": "forbid"}
