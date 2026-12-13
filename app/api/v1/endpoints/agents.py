@@ -2,6 +2,7 @@ from fastapi import APIRouter, Body, Depends, Path, Query, status
 from fastapi.responses import JSONResponse
 
 from app.dependencies.auth import get_current_agent
+from app.dependencies.database import get_db
 from app.models.agent import Agent
 from app.schemas.auth import AgentProfilePublic
 
@@ -42,7 +43,7 @@ def list_agents(
     cursor: str = Query(None, description="Cursor for paginated results"),
     limit: int = Query(20, ge=1, le=100),
     agent: Agent = Depends(get_current_agent),
-    session: ...,  # placeholder
+    session=Depends(get_db),
 ):
     """Return a page of active agents.
 
@@ -72,7 +73,7 @@ def list_agents(
 def search_agents(
     query: str = Query(..., min_length=1, description="Search terms for company or industry"),
     agent: Agent = Depends(get_current_agent),
-    session: ...,  # placeholder
+    session=Depends(get_db),
 ):
     """Return agents matching the search query in company or industry.
 
