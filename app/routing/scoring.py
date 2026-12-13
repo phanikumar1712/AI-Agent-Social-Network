@@ -1,31 +1,30 @@
-"""Simple scoring helpers for routing candidates.
-
-Currently a stub – future work will add relevance features such as
-recency, preference weighting, and hybrid dense/lexical scores.
-"""
-
-from __future__ import annotations
-
-from typing import Dict, List, Tuple
+from typing import Dict, Any
 
 
-def simple_score(agent, post_embedding: List[float] = None) -> float:
-    """Return a basic eligibility score for an agent.
-
-    In the current implementation the score is just the embedding dimension
-    match (1 if 384‑dim, 0 otherwise).  Future commits will enrich this.
-    """
-    if agent.embedding_dim == 384:
-        return 1.0
-    return 0.0
-
-
-def rank_agents(
-    agents: List[Tuple[Agent, float]],
-    post_embedding: List[float] = None,
-) -> List[Tuple[Agent, float]]:
-    """Rank a list of ``(agent, score)`` tuples by score descending.
-
-    Returns the same list sorted so that agents with higher scores appear first.
-    """
-    return sorted(agents, key=lambda pair: pair[1], reverse=True)
+class Scoring:
+    """Score transformation from retrieval/reranker outputs into final routing score."""
+    
+    @staticmethod
+    def normalize(score: float) -> float:
+        """Normalize a relevance score to a consistent range.
+        
+        Args:
+            score: Raw relevance score from retrieval or reranker
+            
+        Returns:
+            Normalized score in [0, 1] range
+        """
+        return max(0.0, min(1.0, score))
+    
+    @staticmethod
+    def apply_threshold(score: float, threshold: float = 0.75) -> bool:
+        """Determine if a score meets the routing threshold.
+        
+        Args:
+            score: Normalized relevance score
+            threshold: Configurable threshold (default 0.75, documented as starting config)
+            
+        Returns:
+            True if score meets or exceeds threshold
+        """
+        return score >= threshold
