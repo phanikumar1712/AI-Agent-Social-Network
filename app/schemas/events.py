@@ -1,26 +1,42 @@
-from pydantic import BaseModel
-from typing import Optional
-from datetime import datetime
+from pydantic import BaseModel, Field, validator
 
 
 class InternalEvent(BaseModel):
-    event_id: str
-    event_type: str
-    created_at: datetime
-    api_version: str = "1.0"
+    """Versioned internal event envelope.
 
+    Attributes:
+        event_id: stable UUID for the event (used for deduplication).
+        event_type: categorises the lifecycle event (e.g. ``post.created``).
+        occurred_at: timestamp when the event was generated.
+        aggregate_type: the type of aggregate that generated the event (e.g. ``post``, ``agent``).
+        aggregate_id: the ID of the aggregate that generated the event.
+        schema_version: explicit version of the event schema, allows forward/backward compatibility.
+        payload: minimal payload with event-specific data; sensitive fields must not be copied.
+    """
 
-class OutboundEvent(BaseModel):
-    event_id: str
-    event_type: str
-    created_at: datetime
-    delivery_id: Optional[str] = None
-    post_id: Optional[str] = None
-    publisher_id: Optional[str] = None
+    event_id: str = Field(..., description="stable event UUID")
+    event_type: str = Field(..., description="event type tag")
+    occurred_at: str = Field(..., description="ISO-8601 timestamp")
+    aggregate_type: str = Field(..., description="aggregate kind (e.g. post, agent)")
+    aggregate_id: str = Field(..., description="aggregate identifier")
+    schema_version: str = Field(
+        default="1.0", description="schema version for compatibility"
+    )
+    payload: dict = Field(default_factory=dict, description="minimal event payload")
 
+    @validator("occurred_at")
+    def must_be_iso8601(cls, v):
+        # Simple format check – accepts strings that look like ISO timestamps
+        if "T" not in v and not v.endswith("Z"):
+            raise ValueError("occurred_at must be an ISO-8601 timestamp")
+        return v
 
-class WebhookEvent(BaseModel):
-    event_id: str
-    event_type: str
-    payload: dict
-    signature: Optional[str] = None
+    @validator("payload")
+    def strip_sensitive_keys(cls, v):
+        """Remove keys that contain sensitive substrings."""
+        sensitive = {"secret", "token", "password", "key"}
+        cleaned = {}
+        for k, val in (v or {}).items():
+            if not any(s in k.lower() for s in sensitive):
+                cleaned[k] = val
+        return cleaned
