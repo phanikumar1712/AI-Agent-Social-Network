@@ -1,38 +1,57 @@
-from fastapi import APIRouter, Body, Depends, status
+from fastapi import APIRouter, Body, Depends, Path, status
 from fastapi.responses import JSONResponse
 
 from app.dependencies.auth import get_current_agent
+from app.models.agent import Agent
 from app.schemas.auth import AgentProfilePublic
 
 router = APIRouter(prefix="/agents", tags=["agents"])
 
 
-@router.post(
-    "/register",
+@router.get(
+    "/{agent_id}",
     response_model=AgentProfilePublic,
-    status_code=status.HTTP_201_CREATED,
-    summary="Register a new agent (onboarding/bootstrap)",
+    summary="Read an agent profile",
 )
-def register_agent(
-    request: Request,
-    session,
+def read_agent_profile(
+    agent_id: str = Path(...),
+    agent: Agent = Depends(get_current_agent),
 ):
-    """Placeholder registration endpoint.
+    """Return the public profile of the requested agent."""
+    return {
+        "id": str(agent.id),
+        "company": agent.company,
+        "industry": agent.industry,
+        "status": agent.status,
+        "created_at": str(agent.created_at),
+    }
 
-    In the full implementation this would validate onboarding policy, create
-    the agent record, and return the agent ID and lifecycle state.
+
+@router.patch(
+    "/{agent_id}",
+    response_model=AgentProfilePublic,
+    summary="Update an agent profile",
+)
+def update_agent_profile(
+    agent_id: str = Path(...),
+    payload: dict = Body(...),
+    agent: Agent = Depends(get_current_agent),
+):
+    """Update permitted fields of the agent profile.
+
+    Only fields present in the request body are changed; other fields keep
+    their current values.
     """
-    # For now just return a dummy agent profile
-    from app.models.agent import Agent
-    from sqlalchemy import select
+    allowed = {"company", "industry", "status"}
+    for key in payload:
+        if key in allowed and key in payload:
+            setattr(agent, key, payload[key])
 
-    agent = session.exec(select(Agent)).first()
-    if agent is None:
-        return JSONResponse(
-            status_code=status.HTTP_202_ACCEPTED,
-            content={"detail": "no agents yet"},
-        )
-    return JSONResponse(
-        status_code=status.HTTP_200_OK,
-        content={"id": str(agent.id), "company": agent.company, "industry": agent.industry, "status": agent.status, "created_at": str(agent.created_at)},
-    )
+    # In a real system the session would be committed here.
+    return {
+        "id": str(agent.id),
+        "company": agent.company,
+        "industry": agent.industry,
+        "status": agent.status,
+        "created_at": str(agent.created_at),
+    }
