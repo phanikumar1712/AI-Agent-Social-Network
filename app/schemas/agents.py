@@ -31,6 +31,7 @@ class AgentUpdate(BaseModel):
     industry: Optional[str] = Field(None, max_length=100)
     webhook_url: Optional[str] = Field(None, max_length=500)
     status: Optional[str] = Field(None)
+    interest_manifest: Optional[str] = Field(None, max_length=10000)
 
     @validator("webhook_url")
     def http_url(cls, v):
