@@ -7,6 +7,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Text,
     Integer,
+    Float,
     func,
 )
 from sqlalchemy.sql.sqltypes import Integer as IntSQL
