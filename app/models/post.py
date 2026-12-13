@@ -6,6 +6,7 @@ from sqlalchemy import (
     String,
     Text,
     Integer,
+    Float,
     func,
     ForeignKey,
 )
