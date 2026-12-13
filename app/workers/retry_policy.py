@@ -1,31 +1,46 @@
-from app.core.config import RetrievalConfig
+"""Retry policy with exponential backoff and jitter."""
+
+import time
+import random
+from typing import Callable, Any
 
 
 class RetryPolicy:
-    """Classify errors and define retry behavior with bounded exponential backoff."""
+    """Retry policy with exponential backoff and jitter."""
     
-    def __init__(self, config: RetrievalConfig | None = None):
-        self.config = config or RetrievalConfig()
+    def __init__(
+        self,
+        base_delay: float = 1.0,
+        max_delay: float = 60.0,
+        exponent: float = 2.0,
+        jitter: bool = True,
+    ):
+        self.base_delay = base_delay
+        self.max_delay = max_delay
+        self.exponent = exponent
+        self.jitter = jitter
     
-    def classify(self, error: Exception) -> str:
-        """Classify an error as transient or permanent.
-
-        Returns 'transient' for retryable errors, 'permanent' otherwise.
-        """
-        error_name = type(error).__name__.lower()
-
-        transient_keywords = ["timeout", "connection", "rate", "temporary", "exception"]
-        if any(kw in error_name for kw in transient_keywords):
-            return "transient"
-
-        return "permanent"
-    
-    def next_attempt_time(self, attempt: int) -> float:
-        """Calculate next attempt time using bounded exponential backoff with jitter."""
-        import time
-        import random
+    def calculate_delay(self, attempt: int) -> float:
+        """Calculate delay for the given attempt number.
         
-        base = 2 ** attempt
-        jitter = random.uniform(0, 1)
-        delay = min(base + jitter, self.config.max_candidate_limit or 60)
-        return time.time() + delay
+        Uses exponential backoff: base_delay * (2 ** (attempt - 1))
+        With optional jitter to prevent thundering herd.
+        """
+        delay = self.base_delay * (self.exponent ** (attempt - 1))
+        delay = min(delay, self.max_delay)
+        
+        if self.jitter:
+            # Add random jitter between 0 and 25% of delay
+            jitter_amount = delay * 0.25
+            delay += random.uniform(0, jitter_amount)
+        
+        return delay
+    
+    def should_retry(
+        self,
+        attempt: int,
+        max_attempts: int,
+        exception: Exception,
+    ) -> bool:
+        """Determine if retry should be attempted."""
+        return attempt < max_attempts

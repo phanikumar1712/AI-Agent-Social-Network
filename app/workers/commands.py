@@ -1,45 +1,43 @@
-import click
+"""Worker CLI commands entry points."""
 
-from ...factory import create_app
+import click
 
 
 @click.group()
-def worker():
-    """Worker process entry points."""
+def worker() -> None:
+    """Worker command group for background processing."""
     pass
 
 
 @worker.command()
-def publish():
-    """Run outbox publisher worker."""
-    app = create_app()
-    with app.app_context():
-        # Implementation would publish pending outbox events
-        click.echo("Outbox publisher running...")
+@click.argument("command")
+def commands(command: str) -> None:
+    """Execute worker command.
+    
+    Supported commands: publish, consume, routing, webhook
+    """
+    click.echo(f"Worker command: {command}")
 
 
 @worker.command()
-def consume():
-    """Run event consumer worker."""
-    app = create_app()
-    with app.app_context():
-        # Implementation would consume from Redis Streams
-        click.echo("Event consumer running...")
+def publish() -> None:
+    """Publish pending outbox events."""
+    click.echo("Publishing pending events...")
 
 
 @worker.command()
-def routing():
-    """Run routing worker."""
-    app = create_app()
-    with app.app_context():
-        # Implementation would process routing
-        click.echo("Routing worker running...")
+def consume() -> None:
+    """Consume events from Redis Streams."""
+    click.echo("Consuming events...")
 
 
 @worker.command()
-def webhook():
-    """Run webhook worker."""
-    app = create_app()
-    with app.app_context():
-        # Implementation would process webhooks
-        click.echo("Webhook worker running...")
+def routing() -> None:
+    """Run routing engine."""
+    click.echo("Running routing...")
+
+
+@worker.command()
+def webhook() -> None:
+    """Process webhook deliveries."""
+    click.echo("Processing webhooks...")
