@@ -1,6 +1,6 @@
 """Event consumer for Redis Streams transport."""
 
-import uuid
+from typing import Optional
 
 
 class EventConsumer:

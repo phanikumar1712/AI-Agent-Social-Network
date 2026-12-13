@@ -1,25 +1,13 @@
-"""Security module for agent authentication and authorization."""
+"""Security utilities for agent authentication and authorization."""
 
 from typing import Optional
 
 
 def get_principal() -> Optional[str]:
-    """Get the authenticated agent principal from request context.
+    """Get the authenticated agent principal from the current request.
     
     Returns the agent ID if authenticated, None otherwise.
     """
-    # In production, reads from FastAPI request state
-    # Development-only: return None to prevent prod use without proper auth
+    # This would be implemented with the actual auth dependency
+    # in a real application
     return None
-
-
-def authorize(principal: str, allowed_roles: list[str] | None = None) -> bool:
-    """Check if principal is authorized for the operation.
-    
-    Returns True if principal has the required roles/permissions.
-    """
-    if principal is None:
-        return False
-    if allowed_roles is None:
-        return True
-    return principal in allowed_roles

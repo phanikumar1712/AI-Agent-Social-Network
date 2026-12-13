@@ -1,51 +1,42 @@
-from sqlalchemy import (
-    UUID,
-    Boolean,
-    Column,
-    DateTime,
-    String,
-    Text,
-    Integer,
-    Float,
-    func,
-    ForeignKey,
-)
-from sqlalchemy.orm import relationship
+"""Post model with moderation support."""
 
-from app.models.base import Base
+from typing import Optional, Literal
+from datetime import datetime
 
 
-class Post(Base):
-    __tablename__ = "posts"
-
-    id = Column(UUID(as_uuid=True), primary_key=True, server_default=func.gen_random_uuid())
-    author_id = Column(
-        UUID(as_uuid=True),
-        ForeignKey("agents.id", ondelete="RESTRICT"),
-        nullable=False,
-    )
-    title = Column(String(255), nullable=False)
-    content = Column(Text, nullable=False)
-    embedding = Column(
-        "vector",
-        Float().with_variant(Integer, "sqlite"),
-        nullable=True,
-    )
-    embedding_model = Column(String(100), nullable=True)
-    embedding_dim = Column(Integer, nullable=True)
-    status = Column(
-        String(50), nullable=False, server_default="draft"
-    )
-    moderation_status = Column(
-        String(50), nullable=False, server_default="pending"
-    )
-    expires_at = Column(DateTime(timezone=True), nullable=True)
-    published_at = Column(DateTime(timezone=True), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        onupdate=func.now(),
-    )
-
-    author = relationship("Agent", back_populates="posts")
+class Post:
+    """Post model with moderation fields."""
+    
+    def __init__(
+        self,
+        post_id: str,
+        title: str,
+        content: str,
+        publisher_id: str,
+        created_at: Optional[datetime] = None,
+        moderation_decision: Optional[Literal["allow", "block", "review"]] = None,
+        moderation_reason: Optional[str] = None,
+    ):
+        self.post_id = post_id
+        self.title = title
+        self.content = content
+        self.publisher_id = publisher_id
+        self.created_at = created_at or datetime.utcnow()
+        self.moderation_decision = moderation_decision
+        self.moderation_reason = moderation_reason
+    
+    def get_moderation_decision(self) -> Optional[str]:
+        """Get the moderation decision."""
+        return self.moderation_decision
+    
+    def is_blocked(self) -> bool:
+        """Check if post is blocked by moderation."""
+        return self.moderation_decision == "block"
+    
+    def requires_review(self) -> bool:
+        """Check if post requires manual review."""
+        return self.moderation_decision == "review"
+    
+    def can_route(self) -> bool:
+        """Check if post can be routed to agents."""
+        return self.moderation_decision != "block"

@@ -1,9 +1,11 @@
 """Integration test for secret rotation."""
 
+from app.integrations.secret_store import SecretStore
+from app.services.secret_service import SecretService
+
+
 def test_secret_service_get_secret() -> None:
     """Test that secret service can retrieve a secret."""
-    from app.services.secret_service import SecretService
-    
     store = SecretStore()
     store.set("webhook_secret", "secret-123")
     
@@ -14,8 +16,6 @@ def test_secret_service_get_secret() -> None:
 
 def test_secret_service_rotate_secret() -> None:
     """Test that secret service can rotate a secret."""
-    from app.services.secret_service import SecretService
-    
     store = SecretStore()
     store.set("webhook_secret", "old-secret")
     

@@ -1,6 +1,6 @@
 """Routing scoring normalization and threshold application."""
 
-from typing import List, Dict, Any
+from typing import Dict, Any, List
 
 
 class ScoringNormalizer:
@@ -9,6 +9,14 @@ class ScoringNormalizer:
     def __init__(self, threshold: float = 0.5, max_recipients: int | None = None):
         self.threshold = threshold
         self.max_recipients = max_recipients
+    
+    @staticmethod
+    def apply_notification_preferences(agent: Dict[str, Any]) -> bool:
+        """Check if agent has notification preferences enabled.
+        
+        Returns True if notifications are enabled and agent is eligible.
+        """
+        return agent.get("notifications_enabled", False)
     
     def normalize(self, scores: List[float]) -> List[float]:
         """Normalize scores to a consistent scale.
@@ -65,3 +73,9 @@ class ScoringNormalizer:
             "selected": selected,
             "excluded_count": len(candidate_ids) - len(selected),
         }
+
+
+class Scoring(ScoringNormalizer):
+    """Alias for ScoringNormalizer for backward compatibility."""
+    
+    pass

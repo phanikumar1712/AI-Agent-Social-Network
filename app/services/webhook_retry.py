@@ -1,36 +1,59 @@
-from ...core.config import RetrievalConfig
+"""Webhook retry service with classification and bounded exponential backoff."""
+
+from typing import Optional
+
+
+class RetryPolicy:
+    """Policy governing retry behavior for webhook deliveries."""
+    
+    def __init__(self, max_attempts: int = 3, base_backoff: float = 1.0, 
+                 max_backoff: float = 30.0, jitter: float = 0.1):
+        self.max_attempts = max_attempts
+        self.base_backoff = base_backoff
+        self.max_backoff = max_backoff
+        self.jitter = jitter
+    
+    def should_retry(self, attempt: int, max_attempts: int | None = None) -> bool:
+        """Determine if retry should be attempted on this attempt number."""
+        limit = max_attempts or self.max_attempts
+        return attempt < limit
 
 
 class WebhookRetry:
-    """Classify webhook responses and define retry behavior."""
+    """Retry service for classifying and handling webhook delivery failures."""
     
-    def __init__(self, config: RetrievalConfig | None = None):
-        self.config = config or RetrievalConfig()
+    def __init__(self, policy: RetryPolicy | None = None):
+        self.policy = policy or RetryPolicy()
     
-    def classify(self, status_code: int, error_type: str | None = None) -> str:
+    def classify(self, status_code: int, error: Optional[str] = None) -> str:
         """Classify a webhook response as retryable or permanent.
         
-        Returns 'retryable' or 'permanent'.
+        Retryable: connect/read timeouts, connection resets, 408/425/429/5xx
+        Permanent: validation/auth/authorization/not-found responses
         """
-        # Transient errors: connect/read timeouts, 429, 5xx
-        retryable_codes = {429, 500, 502, 503, 504}
-        permanent_codes = {400, 401, 403, 404, 408, 425, 428}
+        # Retryable status codes
+        retryable_codes = {408, 425, 429, 500, 502, 503, 504}
+        # Permanent status codes
+        permanent_codes = {400, 401, 403, 404}
         
         if status_code in retryable_codes:
             return "retryable"
         if status_code in permanent_codes:
             return "permanent"
         
-        # Error type keyword matching
-        transient_keywords = ["timeout", "reset", "connection"]
-        permanent_keywords = ["validation", "auth", "authorization", "not found"]
+        # Classify based on error type
+        if error:
+            if error in ("timeout", "connection_reset"):
+                return "retryable"
+            if error in ("validation_error", "auth_error", "authorization_error", "not_found_error"):
+                return "permanent"
         
-        if error_type and any(kw in error_type.lower() for kw in transient_keywords):
+        # Default: retryable for server errors
+        if 500 <= status_code < 600:
             return "retryable"
-        if error_type and any(kw in error_type.lower() for kw in permanent_keywords):
-            return "permanent"
         
-        # Default: retry for status >= 500, permanent for < 500
-        if status_code >= 500:
-            return "retryable"
         return "permanent"
+    
+    def should_retry(self, attempt: int, max_attempts: int | None = None) -> bool:
+        """Determine if retry should be attempted."""
+        return self.policy.should_retry(attempt, max_attempts)

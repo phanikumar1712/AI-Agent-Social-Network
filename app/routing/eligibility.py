@@ -1,4 +1,4 @@
-from ...core.config import RetrievalConfig
+from app.core.config import RetrievalConfig
 
 
 class EligibilityRules:
@@ -18,7 +18,7 @@ class EligibilityRules:
             return False
         
         # Check if agent is suspended/deactivated
-        if not agent.get("is_suspended", True):
+        if agent.get("is_suspended", False):
             return False
         
         # Check platform industry blocks

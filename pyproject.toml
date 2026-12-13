@@ -1,7 +1,25 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
 [project]
 name = "ai-agent-social-network"
 version = "0.1.0"
-requires-python = ">=3.12"
+description = "AI Agent Social Network"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.100.0",
+    "uvicorn>=0.27.0",
+    "sqlalchemy>=2.0.0",
+    "pgvector>=0.2.0",
+    "redis>=5.0.0",
+    "pydantic>=2.5.0",
+]
 
-[tool.pytest]
-addopts = "-q"
+[project.scripts]
+app = "app.factory:create_app"
+
+[tool.pytest.ini_options]
+testpaths = ["tests/"]
+python_files = ["test_*.py", "*_test.py"]
+pythonclasses = ["Test*"]

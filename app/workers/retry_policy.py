@@ -20,11 +20,23 @@ class RetryPolicy:
         self.exponent = exponent
         self.jitter = jitter
     
-    def calculate_delay(self, attempt: int) -> float:
-        """Calculate delay for the given attempt number.
+    def classify(self, exception: Exception) -> str:
+        """Classify an exception as transient or permanent."""
+        transient_types = (TimeoutError, ConnectionError, OSError)
+        permanent_types = (ValueError, KeyError, TypeError)
         
-        Uses exponential backoff: base_delay * (2 ** (attempt - 1))
-        With optional jitter to prevent thundering herd.
+        if isinstance(exception, transient_types):
+            return "transient"
+        if isinstance(exception, permanent_types):
+            return "permanent"
+        # Default: transient for unknown exceptions
+        return "transient"
+    
+    def next_attempt_time(self, attempt: int) -> float:
+        """Calculate the next attempt time using exponential backoff.
+        
+        Returns the delay in seconds for the given attempt number.
+        The delay increases exponentially with the attempt number.
         """
         delay = self.base_delay * (self.exponent ** (attempt - 1))
         delay = min(delay, self.max_delay)
@@ -36,11 +48,6 @@ class RetryPolicy:
         
         return delay
     
-    def should_retry(
-        self,
-        attempt: int,
-        max_attempts: int,
-        exception: Exception,
-    ) -> bool:
+    def should_retry(self, attempt: int, max_attempts: int) -> bool:
         """Determine if retry should be attempted."""
         return attempt < max_attempts

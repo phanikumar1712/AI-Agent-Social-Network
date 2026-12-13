@@ -1,15 +1,25 @@
-from ...schemas.webhooks import PostMatchWebhook
+"""Webhook payload builder for canonical post-match events."""
+
+from app.schemas.webhooks import PostMatchWebhook
 
 
 class WebhookPayloadBuilder:
-    """Builds canonical post-match webhook payloads."""
+    """Builder that constructs canonical webhook payloads."""
     
     @staticmethod
-    def build(event_id: str, event_type: str, created_at: str, 
-              delivery_id: str, post: dict, publisher_summary: dict) -> dict:
-        """Build a canonical webhook payload.
+    def build(
+        event_id: str,
+        event_type: str,
+        created_at: str,
+        delivery_id: str,
+        post: dict,
+        publisher_summary: dict,
+    ) -> PostMatchWebhook:
+        """Build a canonical post-match webhook payload.
         
-        Returns dict matching PostMatchWebhook schema.
+        Returns payload with only recipient-required information.
+        Forbidden internal fields (routing diagnostics, secrets, other recipients,
+        hidden reasoning) are excluded.
         """
         payload = PostMatchWebhook(
             event_id=event_id,
@@ -19,4 +29,4 @@ class WebhookPayloadBuilder:
             post=post,
             publisher_summary=publisher_summary,
         )
-        return payload.model_dump()
+        return payload

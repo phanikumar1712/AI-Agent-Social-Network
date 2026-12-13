@@ -2,10 +2,11 @@
 
 import signal
 import sys
+import click
 from typing import Optional
 
 
-class LifecycleManager:
+class WorkerLifecycle:
     """Manager for worker lifecycle with signal handling."""
     
     def __init__(self):

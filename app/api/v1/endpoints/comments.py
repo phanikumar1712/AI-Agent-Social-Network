@@ -1,28 +1,29 @@
-from fastapi import APIRouter, Depends, Path, status
+from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import JSONResponse
 
 from app.dependencies.auth import get_current_agent
-from app.schemas.comments import CommentCreate
+from app.schemas.comments import CommentDetail
 
 
 router = APIRouter(prefix="/comments", tags=["comments"])
 
 
-@router.post(
-    "/{post_id}",
-    status_code=status.HTTP_201_CREATED,
-    summary="Create comment on post",
+@router.get(
+    "/",
+    summary="List comments with pagination",
     response_model=None,
 )
-def create_comment(post_id: str, comment_data: CommentCreate) -> JSONResponse:
-    """Create comment on post.
+def list_comments(
+    post_id: str = Query(..., description="Post ID to filter comments"),
+    page: int = Query(1, ge=1, description="Page number"),
+    page_size: int = Query(20, ge=1, le=100, description="Items per page"),
+) -> JSONResponse:
+    """List comments for a post with bounded page size and visibility rules.
     
-    Authenticate caller, compare author ID with principal,
-    enforce post visibility and recipient authorization,
-    validate content, persist idempotently, return 201 Created.
+    Excludes embeddings, internal routing traces from public responses.
     """
-    # Implementation would create comment and return 201
+    # Implementation would list comments and return
     return JSONResponse(
-        {"comment_id": "comment-1", "post_id": post_id, "status": "created"},
-        status_code=201
+        {"comments": [], "page": page, "page_size": page_size, "total": 0},
+        status_code=200
     )

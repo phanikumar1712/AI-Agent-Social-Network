@@ -1,52 +1,103 @@
-from pydantic import BaseModel, Field, validator
+"""Configuration module with validated environment settings."""
+
+import os
+from functools import lru_cache
+from typing import Literal
 
 
-class RetrievalConfig(BaseModel):
-    """Configuration for vector retrieval parameters."""
-    
-    default_candidate_limit: int = Field(default=20, ge=1, le=100)
-    max_candidate_limit: int = Field(default=100, ge=1)
-    hnsw_m: int = Field(default=16, ge=1)
-    hnsw_ef_construction: int = Field(default=40, ge=1)
-    hnsw_ef_search: int = Field(default=10, ge=1)
-    
-    @validator("default_candidate_limit")
-    def limit_must_be_positive(cls, v: int) -> int:
-        if v < 1:
-            raise ValueError("default_candidate_limit must be >= 1")
-        return v
-    
-    @validator("max_candidate_limit")
-    def max_must_be_positive(cls, v: int) -> int:
-        if v < 1:
-            raise ValueError("max_candidate_limit must be >= 1")
-        return v
-
-
-# Module-level settings object expected by tests
-settings = None  # type: ignore
-
-
-def _init_settings() -> None:
-    """Initialize module-level settings."""
-    global settings  # type: ignore
-    settings = type("Settings", (), {
-        "EMBEDDING_MODEL": "hf",
-        "EMBEDDING_DIMENSION": 3,
-        "RETRIEVAL": RetrievalConfig(),
-    })()
-
-
-_init_settings()
+@lru_cache
+def get_settings() -> "Settings":
+    """Get cached settings instance."""
+    return Settings()
 
 
 class Settings:
-    """Application settings loaded from environment."""
+    """Application settings with validation."""
     
-    retrieval: RetrievalConfig = RetrievalConfig()
+    def __init__(self) -> None:
+        # Environment
+        self.environment: Literal["development", "staging", "production"] = (
+            os.getenv("ENVIRONMENT", "development")
+        )
+        
+        # Database
+        self.database_url: str = os.getenv(
+            "DATABASE_URL", 
+            "postgresql://app:app@localhost:5432/app_db"
+        )
+        
+        # Redis
+        self.redis_url: str = os.getenv(
+            "REDIS_URL", 
+            "redis://localhost:6379/0"
+        )
+        
+        # Application settings
+        self.secret_key: str = os.getenv(
+            "SECRET_KEY", 
+            "change-this-to-a-secret-key"
+        )
+        
+        # Embedding
+        self.embedding_provider: str = os.getenv(
+            "EMBEDDING_PROVIDER", 
+            "hf"
+        )
+        
+        self.embedding_model: str = os.getenv(
+            "EMBEDDING_MODEL", 
+            "all-MiniLM-L6-v2"
+        )
+        
+        self.embedding_dimensions: int = int(
+            os.getenv("EMBEDDING_DIMENSIONS", "384")
+        )
+        
+        # Reranker
+        self.reranker_provider: str = os.getenv(
+            "RERANKER_PROVIDER", 
+            "default"
+        )
+        
+        # Routing settings
+        self.top_k: int = int(os.getenv("TOP_K", "10"))
+        self.score_threshold: float = float(
+            os.getenv("SCORE_THRESHOLD", "0.75")
+        )
+        self.max_recipients: int = int(
+            os.getenv("MAX_RECIPIENTS", "5")
+        )
+        
+        # Webhook settings
+        self.webhook_timeout: int = int(
+            os.getenv("WEBHOOK_TIMEOUT", "30")
+        )
+        self.webhook_retries: int = int(
+            os.getenv("WEBHOOK_RETRIES", "3")
+        )
+        self.webhook_secret_rotation: bool = (
+            os.getenv("WEBHOOK_SECRET_ROTATION", "false")
+            == "true"
+        )
+        
+        # Log level
+        self.log_level: str = os.getenv("LOG_LEVEL", "INFO")
     
-    @validator("retrieval", pre=True, always=True)
-    def default_retrieval_config(cls, v):
-        if isinstance(v, RetrievalConfig):
-            return v
-        return RetrievalConfig()
+    def validate(self) -> bool:
+        """Validate that required settings are present."""
+        errors = []
+        
+        if self.environment not in ("development", "staging", "production"):
+            errors.append("INVALID_ENVIRONMENT")
+        
+        if not self.secret_key or self.secret_key == "change-this-to-a-secret-key":
+            errors.append("MISSING_SECRET_KEY")
+        
+        if errors:
+            raise ValueError(f"Configuration errors: {errors}")
+        
+        return True
+
+
+# Global settings instance (as would be expected by early commits)
+settings = Settings()

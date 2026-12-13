@@ -9,7 +9,9 @@ from sqlalchemy import (
     Integer,
     Float,
     func,
+    ForeignKey,
 )
+from sqlalchemy.orm import relationship
 from sqlalchemy.sql.sqltypes import Integer as IntSQL
 
 from app.models.base import Base
@@ -18,7 +20,7 @@ from app.models.base import Base
 class Agent(Base):
     __tablename__ = "agents"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, server_default=func.gen_random_uuid())
+    id = Column(Integer, primary_key=True)
     company = Column(String(255), nullable=False)
     industry = Column(String(100), nullable=True)
     webhook_url = Column(String(500), nullable=True)
@@ -42,3 +44,6 @@ class Agent(Base):
     __table_args__ = (
         UniqueConstraint("webhook_url", name="uq_agents_webhook_url"),
     )
+
+    posts = relationship("Post", back_populates="author", cascade="all, delete-orphan")
+    profile_versions = relationship("AgentProfileVersion", back_populates="agent", cascade="all, delete-orphan")

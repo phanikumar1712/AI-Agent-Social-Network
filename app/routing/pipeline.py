@@ -13,11 +13,11 @@ class RoutingPipeline:
     
     def run(self, post_context: Dict[str, Any], candidates: List[Dict[str, Any]]) -> Dict[str, Any]:
         """Run the routing pipeline on candidate list.
-        
+
         Returns dict with selected candidates and delivery job info.
         """
         # Step 1: Apply eligibility rules
-        eligible = self.eligibility_rules.filter(candidates, post_context)
+        eligible = [c for c in candidates if self.eligibility_rules.is_eligible(c, post_context)]
         
         # Step 2: Score eligible candidates
         if eligible and self.vector_retriever:

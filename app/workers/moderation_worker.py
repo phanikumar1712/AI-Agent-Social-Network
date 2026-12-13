@@ -1,44 +1,36 @@
-"""Moderation worker that processes pending posts and applies the moderation gate.
+"""Moderation worker for background processing."""
 
-This worker runs periodically and checks for posts whose ``moderation_status``
-is still ``"pending"``.  It applies the moderation gate and updates the post
-status, then emits the appropriate outbox event.
-"""
-
-from sqlalchemy.orm import Session
-
-from app.models.post import Post
-from app.services.post_service import _moderation_gate
+from app.services.moderation_service import ModerationService, ModerationDecision
 
 
-def run_moderation_cycle(session: Session, limit: int = 50) -> dict:
-    """Run one moderation cycle over up to ``limit`` pending posts.
-
-    Returns a summary with counts of approved, blocked, and still-pending posts.
-    """
-    from sqlalchemy import select
-
-    stmt = select(Post).where(Post.moderation_status == "pending").limit(limit)
-    result = session.execute(stmt)
-    posts = result.scalars().all()
-
-    summary = {"approved": 0, "blocked": 0, "still_pending": 0}
-
-    for post in posts:
-        moderation_status = _moderation_gate(post.content)
-        post.moderation_status = moderation_status
-
-        if moderation_status == "approved":
-            summary["approved"] += 1
-        else:
-            summary["blocked"] += 1
-
-    session.commit()
-
-    # Re‑query to count how many are still pending (if any)
-    stmt = select(Post).where(Post.moderation_status == "pending")
-    result = session.execute(stmt)
-    still_pending = result.scalar()
-    summary["still_pending"] = still_pending or 0
-
-    return summary
+class ModerationWorker:
+    """Worker that processes moderation decisions."""
+    
+    def __init__(self, moderation_service: ModerationService | None = None):
+        self.moderation_service = moderation_service or ModerationService()
+    
+    def process(self, content: str, content_type: str = "post") -> dict:
+        """Process content through moderation pipeline.
+        
+        Returns dict with moderation decision and next steps.
+        """
+        # Evaluate content
+        decision = self.moderation_service.evaluate_content(content, content_type)
+        
+        # Determine next steps
+        result = {
+            "decision": decision,
+            "should_route": self.moderation_service.should_route(decision),
+            "requires_manual_review": self.moderation_service.should_manual_review(decision),
+            "content_type": content_type,
+        }
+        
+        # If blocked, include reason
+        if not self.moderation_service.should_route(decision):
+            result["reason"] = "content_blocked_by_moderation"
+        
+        # If under review, include hold status
+        if self.moderation_service.should_manual_review(decision):
+            result["hold_status"] = "pending_review"
+        
+        return result

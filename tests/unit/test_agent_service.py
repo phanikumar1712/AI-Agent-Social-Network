@@ -52,8 +52,11 @@ def test_get_current_agent():
     """Test that get_current_agent delegates to the repository."""
     from sqlalchemy import create_engine
     from sqlalchemy.orm import Session
+    from app.models.base import Base
+    import uuid
     engine = create_engine("sqlite:///")
+    Base.metadata.create_all(engine)
     session = Session(bind=engine)
     # Test with non-existent agent
-    agent = get_current_agent(session, "nonexistent-uuid")
+    agent = get_current_agent(session, uuid.uuid4())
     assert agent is None

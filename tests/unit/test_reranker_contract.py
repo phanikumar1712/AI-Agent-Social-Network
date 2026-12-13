@@ -15,7 +15,7 @@ def test_dummy_reranker_basic() -> None:
     
     reranker = DummyReranker()
     candidates = [{"id": "c1"}, {"id": "c2"}, {"id": "c3"}]
-    result = reranker.re_rank({"post": "test"}, candidates, top_k=2)
+    result = reranker.rerank({"post": "test"}, candidates, top_k=2)
     assert len(result) == 2
     assert "relevance_score" in result[0]
 

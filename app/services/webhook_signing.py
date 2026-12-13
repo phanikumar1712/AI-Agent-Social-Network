@@ -1,48 +1,59 @@
+"""Webhook HMAC-SHA256 signing utility."""
+
 import hmac
 import hashlib
 import time
-from typing import Optional
 
 
 class WebhookSigning:
-    """HMAC-SHA256 signing utility for webhook messages."""
+    """HMAC-SHA256 signing utility for webhook delivery verification."""
     
-    def __init__(self, secret_service: ... = None):
-        self.secret_service = secret_service
+    def __init__(self, secret: str):
+        self.secret = secret
     
-    def sign(self, body: bytes, timestamp: int, key_id: str = "v1") -> dict:
-        """Sign a webhook message using HMAC-SHA256.
+    def sign(self, payload: bytes, timestamp: int | None = None) -> dict:
+        """Sign payload bytes and return signature dict.
         
-        Args:
-            body: Raw request body bytes
-            timestamp: Unix timestamp in seconds
-            key_id: Signature version prefix
-        
-        Returns:
-            Dict with signature prefix, key ID, and timestamp
+        Returns dict with signature and timestamp for header construction.
         """
-        # Create the signing string: "{timestamp}.{body_hex}"
-        message = f"{timestamp}.{body.hex()}"
+        if timestamp is None:
+            timestamp = int(time.time())
         
-        # Get the secret key
-        secret = self._get_secret()
-        
-        # Compute HMAC-SHA256
+        # Create signature string: timestamp + payload
+        sign_string = f"{timestamp}:{payload.decode('utf-8')}"
         signature = hmac.new(
-            secret.encode(),
-            message.encode(),
-            hashlib.sha256,
+            self.secret.encode('utf-8'),
+            sign_string.encode('utf-8'),
+            hashlib.sha256
         ).hexdigest()
         
         return {
-            "prefix": "t=" + str(timestamp),
-            "v": key_id,
-            "s": signature,
+            "signature": signature,
+            "timestamp": timestamp,
         }
     
-    def _get_secret(self) -> str:
-        """Retrieve the webhook signing secret."""
-        if self.secret_service:
-            return self.secret_service.get_secret()
-        # In development, use a default (should not be used in production)
-        return "default-webhook-secret-should-be-overridden"
+    @staticmethod
+    def unsign(secret: str, signature: str, timestamp: int, payload: bytes) -> bool:
+        """Verify webhook signature and timestamp.
+        
+        Returns True if signature is valid and timestamp is within acceptable window.
+        """
+        # Verify signature
+        sign_string = f"{timestamp}:{payload.decode('utf-8')}"
+        expected = hmac.new(
+            secret.encode('utf-8'),
+            sign_string.encode('utf-8'),
+            hashlib.sha256
+        ).hexdigest()
+        
+        if not hmac.compare_digest(expected, signature):
+            return False
+        
+        # Verify timestamp is within 24-hour window
+        current_time = int(time.time())
+        age = current_time - timestamp
+        
+        if abs(age) > 86400:  # 24 hours
+            return False
+        
+        return True

@@ -1,12 +1,12 @@
 from sqlalchemy import (
     Column,
-    UUID,
     String,
     Integer,
     DateTime,
     JSON,
     func,
     ForeignKey,
+    Float,
 )
 from sqlalchemy.orm import relationship
 
@@ -16,15 +16,19 @@ from app.models.base import Base
 class AgentProfileVersion(Base):
     __tablename__ = "agent_profile_versions"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, server_default=func.gen_random_uuid())
+    id = Column(Integer, primary_key=True, autoincrement=True)
     agent_id = Column(
-        UUID(as_uuid=True),
+        Integer,
         ForeignKey("agents.id", ondelete="CASCADE"),
         nullable=False,
     )
     version = Column(Integer, nullable=False)
     manifest = Column(JSON, nullable=False)
-    embedding = Column("vector", nullable=True)
+    embedding = Column(
+        "vector",
+        Float().with_variant(Integer, "sqlite"),
+        nullable=True,
+    )
     embedding_model = Column(String(100), nullable=True)
     embedding_dim = Column(Integer, nullable=True)
     change_source = Column(String(50), nullable=False)

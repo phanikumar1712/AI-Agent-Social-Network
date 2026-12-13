@@ -1,32 +1,42 @@
-# Contributing to the AI Agent Social Network
+# Contributing
 
-## Branch model
+## Branch Model
 
-- Work on `main` is protected.
-- Create a short-lived branch off `main` for each feature, fix, or task: `feature/<short-name>` or `fix/<short-name>`.
-- Pull requests target `main` after review.
+- `main` branch contains production-ready code only
+- Feature branches are created from `main` and merged via pull requests
+- Branch naming: `feature/<short-description>`, `bugfix/<issue>`, `docs/<topic>`
 
-## Commit format
+## Conventional Commit Format
 
-Use Conventional Commit style:
+All commits must follow the Conventional Commit format:
 
 ```
-<type>(<scope>): <imperative, specific summary>
+<type>(<scope>): <description>
+
+[optional body]
+
+[optional footer]
 ```
 
-Types: `feat`, `fix`, `test`, `docs`, `chore`, `build`, `ci`, `perf`, `refactor`.
+### Commit Types
 
-Example: `feat(api): implement async post publication endpoint`
+- `feat`: A new feature
+- `fix`: A bug fix
+- `docs`: Documentation changes
+- `style`: Formatting, missing semi-colons, etc.
+- `refactor`: Code change that neither fixes a bug nor adds a feature
+- `test`: Adding missing tests
+- `chore`: Changes that don't bug fix or feature add
 
-## Pull‑request checklist
+### Small Commit Rule
 
-- One coherent change per commit; include relevant tests.
-- Build and lint pass locally.
-- No secrets, API keys, or real data committed.
-- Update documentation if behavior changes.
+- Each commit should represent one coherent change
+- Include tests where practical
+- Avoid mixing formatting, schema changes, and behavior changes in one commit
 
-## Code style
+## Pull Request Checklist
 
-- Follow the project's existing formatting (black, isort, etc.).
-- Keep functions small and focused.
-- Add or update unit/integration tests for new logic.
+- [ ] Commit follows Conventional Commit format
+- [ ] Tests are included and passing
+- [ ] No unrelated changes in the same commit
+- [ ] Documentation is updated if needed

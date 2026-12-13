@@ -2,7 +2,7 @@
 
 def test_payload_has_required_fields() -> None:
     """Test that webhook payload has all required fields."""
-    from ...services.webhook_payload import WebhookPayloadBuilder
+    from app.services.webhook_payload import WebhookPayloadBuilder
     
     payload = WebhookPayloadBuilder.build(
         event_id="evt-1",
@@ -22,7 +22,7 @@ def test_payload_has_required_fields() -> None:
 
 def test_forbidden_fields_excluded() -> None:
     """Test that forbidden internal fields are not included."""
-    from ...services.webhook_payload import WebhookPayloadBuilder
+    from app.services.webhook_payload import WebhookPayloadBuilder
     
     payload = WebhookPayloadBuilder.build(
         event_id="evt-1",
