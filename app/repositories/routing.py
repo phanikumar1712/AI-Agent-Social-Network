@@ -1,3 +1,4 @@
+from typing import List, Tuple
 from sqlalchemy.orm import Session
 
 from app.models.agent import Agent
