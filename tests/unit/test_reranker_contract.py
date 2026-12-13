@@ -16,7 +16,7 @@ class DummyReranker:
     ):
         results = [
             (cid, 1.0 / (i + 1), "dummy", "dummy-model")
-            for i, cid in enumerate(candidate_ids[:max_candidates])
+            for i, (cid, _) in enumerate(candidates[:max_candidates])
         ]
         return results, None
 
