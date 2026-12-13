@@ -1,16 +1,20 @@
-"""Unit tests for worker shutdown lifecycle."""
+"""Test worker graceful shutdown."""
 
-import pytest
+import signal
+from app.workers.lifecycle import WorkerLifecycle
 
-from app.workers.lifecycle import shutdown_workers
+
+def test_worker_lifecycle_setup():
+    """Test that WorkerLifecycle can set up signal handlers."""
+    lifecycle = WorkerLifecycle()
+    lifecycle.setup_signal_handlers()
+    assert lifecycle.should_shutdown() is False
 
 
-def test_shutdown_workers():
-    """shutdown_workers should exit the process."""
-    # This is a best-effort test; in practice shutdown_workers calls sys.exit
-    # which raises SystemExit. We just verify the function exists and can be called.
-    try:
-        shutdown_workers()
-    except SystemExit:
-        pass  # expected
-
+def test_worker_signal_handling():
+    """Test that WorkerLifecycle responds to shutdown signals."""
+    lifecycle = WorkerLifecycle()
+    lifecycle.setup_signal_handlers()
+    # Simulate receiving SIGTERM
+    lifecycle._handle_signal(signal.SIGTERM, None)
+    assert lifecycle.should_shutdown() is True

@@ -1,29 +1,45 @@
-from fastapi import FastAPI
+import click
 
-from app.factory import create_app
+from ...factory import create_app
 
 
-def register_worker_commands(app: FastAPI) -> None:
-    """Register CLI‑style command endpoints under ``/worker``.
+@click.group()
+def worker():
+    """Worker process entry points."""
+    pass
 
-    In a real deployment these would be invoked as separate processes
-    (e.g. ``uvicorn app.factory:create_app --worker``) rather than
-    HTTP routes, but keeping them as routes here allows testing.
-    """
 
-    @app.get("/worker/embedding")
-    async def trigger_embedding():
-        """Trigger a single embedding refresh cycle.
+@worker.command()
+def publish():
+    """Run outbox publisher worker."""
+    app = create_app()
+    with app.app_context():
+        # Implementation would publish pending outbox events
+        click.echo("Outbox publisher running...")
 
-        Returns a summary of agents refreshed/failed.
-        """
-        from sqlalchemy.orm import Session
 
-        # The actual logic lives in the worker module; here we just
-        # delegate to keep the command consistent.
-        from app.workers.embedding_worker import run_embedding_refresh
+@worker.command()
+def consume():
+    """Run event consumer worker."""
+    app = create_app()
+    with app.app_context():
+        # Implementation would consume from Redis Streams
+        click.echo("Event consumer running...")
 
-        # In a real setup the session would be provided by the dependency
-        # injection container; for the route we create one inline.
-        pass
 
+@worker.command()
+def routing():
+    """Run routing worker."""
+    app = create_app()
+    with app.app_context():
+        # Implementation would process routing
+        click.echo("Routing worker running...")
+
+
+@worker.command()
+def webhook():
+    """Run webhook worker."""
+    app = create_app()
+    with app.app_context():
+        # Implementation would process webhooks
+        click.echo("Webhook worker running...")
