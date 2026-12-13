@@ -1,0 +1,5 @@
+{"id": "case-001", "query": "artificial intelligence", "positive": "machine learning", "hard_negative": "financial services", "unrelated": "local bakery", "industry": "tech"}
+{"id": "case-002", "query": "climate change", "positive": "renewable energy", "hard_negative": "political debate", "unrelated": "recipe blog", "industry": "environment"}
+{"id": "case-003", "query": "healthcare innovation", "positive": "telemedicine", "hard_negative": "insurance claims", "unrelated": "sports scores", "industry": "health"}
+{"id": "case-004", "query": "financial technology", "positive": "blockchain payments", "hard_negative": "stock trading", "unrelated": "traffic report", "industry": "finance"}
+{"id": "case-005", "query": "supply chain optimization", "positive": "inventory management", "hard_negative": "logistics real estate", "unrelated": "celebrity news", "industry": "logistics"}
