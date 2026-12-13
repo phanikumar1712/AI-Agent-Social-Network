@@ -1,28 +1,17 @@
-from typing import Protocol, Optional
+from typing import Optional, Tuple
 
 
-class EmbeddingProvider(Protocol):
-    """Protocol for embedding providers.
-
-    Implementations must return vector values plus metadata (provider, model,
-    dimension).  Provider-specific SDK calls stay behind this interface.
+class EmbeddingProvider:
+    """Provider-neutral embedding interface.
+    
+    All embedding providers must implement this interface to ensure
+    consistent return format across different embedding services.
     """
-
-    def embed(self, text: str) -> tuple[list[float], str, str, int]:
-        """Embed a single text.
-
+    
+    def embed(self, text: str) -> Tuple[list[float], str, str, int]:
+        """Embed a text string and return vector with metadata.
+        
         Returns:
-            vector: the embedding weights
-            provider: provider name (e.g. "openai", "huggingface")
-            model: model identifier used
-            dimension: vector dimension
+            Tuple of (vector, provider, model, dimension)
         """
-        ...
-
-    def embed_batch(self, texts: list[str]) -> list[tuple[list[float], str, str, int]]:
-        """Embed a batch of texts.
-
-        Returns a list of (vector, provider, model, dimension) tuples,
-        one per input text.
-        """
-        ...
+        raise NotImplementedError("Subclasses must implement embed method")
