@@ -73,3 +73,17 @@ def deactivate_agent(session: Session, agent_id: UUID) -> bool:
     agent.status = "inactive"
     session.commit()
     return True
+
+
+def update_agent_status(session: Session, agent_id: UUID, new_status: str) -> Optional[Agent]:
+    """Update an agent's status.
+
+    Returns the updated agent or None if not found.
+    """
+    agent = get_agent(session, agent_id)
+    if agent is None:
+        return None
+    agent.status = new_status
+    session.commit()
+    session.refresh(agent)
+    return agent
