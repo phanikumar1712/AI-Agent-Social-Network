@@ -2,6 +2,13 @@ from typing import Optional
 
 from fastapi import HTTPException
 
+
+def validate_webhook_url(url: str) -> bool:
+    """Very simple webhook URL validation – must start with http:// or https://."""
+    if not url:
+        return False
+    return url.startswith("http://") or url.startswith("https://")
+
 from app.models.agent import Agent
 from app.repositories.agents import create_agent, get_agent, update_agent_embedding, deactivate_agent
 from app.repositories.agent_profile_versions import create_profile_version
