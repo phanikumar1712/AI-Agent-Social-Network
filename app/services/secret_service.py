@@ -1,13 +1,26 @@
+"""Secret service for managing and rotating secrets."""
+
+from typing import Optional
+
+
 class SecretService:
-    """Retrieves secrets from secure storage."""
+    """Service for secret retrieval and rotation."""
 
-    def get_secret(self, key_id: str = "default") -> str:
-        """Get a signing secret by key ID."""
-        # In production, retrieve from secret manager
-        # For now, return configured secret
-        return "webhook_signing_secret"
+    def __init__(self, secret_store=None):
+        self.secret_store = secret_store
 
-    def rotate_secret(self, old_key_id: str, new_key_id: str) -> bool:
-        """Rotate a signing key, leaving one active and revoking old."""
-        # Implementation would handle key rotation overlap
-        return True
+    def get_secret(self, key: str) -> Optional[str]:
+        """Retrieve a secret by key from the secret store."""
+        if self.secret_store:
+            return self.secret_store.get(key)
+        # Development fallback: return None
+        return None
+
+    def rotate_secret(self, key: str, new_secret: str) -> bool:
+        """Rotate a secret to a new value.
+        
+        Returns True if rotation was successful.
+        """
+        if self.secret_store:
+            return self.secret_store.set(key, new_secret)
+        return False
