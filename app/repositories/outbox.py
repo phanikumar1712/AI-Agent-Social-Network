@@ -1,4 +1,5 @@
 import json
+from typing import Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import select, text
 from uuid import UUID, uuid4
