@@ -1,26 +1,35 @@
-from ...integrations.redis_streams import consume_from_redis_streams
-from ...integrations.event_broker import InternalEvent
+"""Event consumer for Redis Streams transport."""
+
+import uuid
+
 
 class EventConsumer:
-    """Consumer that reads events from Redis Streams and processes them."""
-    
-    def __init__(self, batch_size: int = 10, max_retries: int = 3):
-        self.batch_size = batch_size
-        self.max_retries = max_retries
-    
-    def consume(self) -> list[InternalEvent]:
-        """Consume a batch of events from Redis Streams.
+    """Consumer that reads events from Redis Streams consumer groups."""
+
+    def __init__(self, group_name: str, stream_name: str, redis_client=None):
+        self.group_name = group_name
+        self.stream_name = stream_name
+        self.redis_client = redis_client
+
+    def create_group(self) -> None:
+        """Create a consumer group for the stream."""
+        # Implementation would create Redis consumer group
+        pass
+
+    def read_message(self, block: int = 5000) -> Optional[dict]:
+        """Read a single message from the consumer group.
         
-        Returns list of InternalEvent objects ready for processing.
+        Returns message dict with 'id' and 'data' fields, or None if no message.
         """
-        events = consume_from_redis_streams(self.batch_size)
-        return events
-    
-    def acknowledge(self, event_id: str) -> None:
-        """Acknowledge that an event has been successfully processed."""
-        # Implementation would mark event as processed in outbox
+        # Implementation would read from Redis Streams consumer group
+        return None
+
+    def acknowledge(self, message_id: str) -> None:
+        """Acknowledge that a message has been processed."""
+        # Implementation would acknowledge in Redis Streams
         pass
-    
-    def reject(self, event_id: str, requeue: bool = True) -> None:
-        """Reject/requeue an event for retry or dead-letter queue."""
-        pass
+
+    def reclaim_stale(self, min_idle_time: int = 30000) -> list[dict]:
+        """Reclaim messages that have been pending too long."""
+        # Implementation would reclaim stale messages
+        return []
