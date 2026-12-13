@@ -26,7 +26,9 @@ def test_service_validates_dimension():
 
 def test_service_embed_returns_dict():
     """EmbeddingService.embed returns a dict with all fields."""
-    provider = HuggingFaceProvider(api_key="dummy")
+    from unittest.mock import MagicMock
+    provider = MagicMock()
+    provider.embed.return_value = {"vector": [0.1, 0.2, 0.3], "provider": "test", "model": "model-name", "dimension": 3}
     service = EmbeddingService(provider)
     result = service.embed("test")
     assert isinstance(result, dict)
