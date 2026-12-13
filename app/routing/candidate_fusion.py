@@ -9,8 +9,7 @@ is the default constant used in many IR systems.
 
 from __future__ import annotations
 
-from typing import List, Tuple
-
+from typing import Dict, List, Tuple, Any
 
 RRF_K = 60
 
@@ -30,10 +29,10 @@ def rrf_score(dense_rank: int, lexical_rank: int, k: int = RRF_K) -> float:
 
 
 def fuse_candidates(
-    dense: List[Tuple object, int],  # (candidate, rank)
-    lexical: List[Tuple object, int],  # (candidate, rank)
+    dense: List[Tuple[Any, int]],  # (candidate, rank)
+    lexical: List[Tuple[Any, int]],  # (candidate, rank)
     k: int = RRF_K,
-) -> List[Tuple object, float]:
+) -> List[Tuple[Any, float]]:
     """Fuse dense and lexical candidate lists using RRF.
 
     Arguments:
@@ -45,7 +44,7 @@ def fuse_candidates(
         list of (candidate, fused_score) sorted by fused_score descending.
     """
     # Build a dict mapping candidate -> fused score
-    scores: Dict object, float] = {}
+    scores: Dict[Any, float] = {}
     for candidate, rank in dense:
         scores[candidate] = scores.get(candidate, 0.0) + rrf_score(rank, 1000)  # lexical_rank unknown
 
