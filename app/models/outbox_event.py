@@ -1,10 +1,11 @@
 from sqlalchemy import (
-    UUID,
+    Column,
     String,
-    Boolean,
+    Text,
+    Integer,
     DateTime,
     func,
-    JSON,
+    select,
 )
 from sqlalchemy.orm import relationship
 
@@ -12,22 +13,36 @@ from app.models.base import Base
 
 
 class OutboxEvent(Base):
+    """Model for durable outbox events.
+
+    Stores events that need to be reliably delivered to an external broker.
+    Claims use ``FOR UPDATE SKIP LOCKED`` to avoid duplicate processing.
+    """
+
     __tablename__ = "outbox_events"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, server_default=func.gen_random_uuid())
-    aggregate_id = Column(UUID(as_uuid=True), nullable=False)
-    event_type = Column(String(100), nullable=False)
-    payload = Column(JSON, nullable=False)
+    id = Column(String, primary_key=True)
+    event_type = Column(String, nullable=False)
+    aggregate_type = Column(String, nullable=False)
+    aggregate_id = Column(String, nullable=False)
+    payload = Column(Text, nullable=False)
     status = Column(
-        String(50),
+        String,
         nullable=False,
         server_default="pending",
     )
-    retry_count = Column(Integer, nullable=False, server_default="0")
-    available_at = Column(DateTime(timezone=True), server_default=func.now())
-    leased_at = Column(DateTime(timezone=True), nullable=True)
+    attempts = Column(Integer, nullable=False, server_default="0")
+    max_attempts = Column(Integer, nullable=False, server_default="3")
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+    )
+    updated_at = Column(
+        DateTime(timezone=True),
+        onupdate=func.now(),
+    )
     published_at = Column(DateTime(timezone=True), nullable=True)
-    error_info = Column(Text, nullable=True)
 
-    def is_pending(self) -> bool:
-        return self.status == "pending"
+    __table_args__ = (
+        index("ix_outbox_status_attempts", "status", "attempts"),
+    )
