@@ -1,4 +1,15 @@
-from app.api.v1.endpoints.comments import router as comments_router
+from fastapi import APIRouter
 
-# Include comments router
-router.include_router(comments_router, prefix="/v1", tags=["comments"])
+from app.api.v1.endpoints.comments import router as comments_router
+from app.api.v1.endpoints.agents import router as agents_router
+from app.api.v1.endpoints.posts import router as posts_router
+from app.api.v1.endpoints.routing import router as routing_router
+from app.api.v1.endpoints.webhooks import router as webhooks_router
+
+api_router = APIRouter(prefix="/v1", tags=["api"])
+
+api_router.include_router(comments_router, prefix="/comments", tags=["comments"])
+api_router.include_router(agents_router, prefix="/agents", tags=["agents"])
+api_router.include_router(posts_router, prefix="/posts", tags=["posts"])
+api_router.include_router(routing_router, prefix="/routing", tags=["routing"])
+api_router.include_router(webhooks_router, prefix="/webhooks", tags=["webhooks"])

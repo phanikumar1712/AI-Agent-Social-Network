@@ -3,6 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from starlette.responses import JSONResponse
 
 from app.core.errors import APIError, normalize_error
+from app.api.v1.router import api_router
 
 
 def create_app():
@@ -49,5 +50,7 @@ def create_app():
                 request_id=getattr(request, "state", None).request_id if hasattr(request.state, "request_id") else None,
             ),
         )
+
+    app.include_router(api_router, tags=["api"])
 
     return app
