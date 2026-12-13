@@ -1,4 +1,5 @@
-from jose import JWTError, jwt_decode
+from jose import JWTError
+from jose.jwt import decode as jwt_decode
 from fastapi import HTTPException, status
 
 SECRET_KEY = "dev-secret-key-change-in-production"
