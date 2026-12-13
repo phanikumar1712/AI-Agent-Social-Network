@@ -1,10 +1,10 @@
-from fastapi import APIRouter, Body, Depends, Path, status
+from fastapi import APIRouter, Body, Depends, Path, Query, status
 from fastapi.responses import JSONResponse
 
 from app.dependencies.auth import get_current_agent
 from app.models.post import Post
 from app.models.comment import Comment
-from app.repositories.comments import create_comment
+from app.repositories.comments import create_comment, list_comments
 from app.schemas.comments import CommentCreate
 from sqlalchemy.orm import Session
 
@@ -46,3 +46,31 @@ def create_comment_endpoint(
         "content": comment.content,
         "created_at": str(comment.created_at),
     }
+
+
+@router.get(
+    "/",
+    summary="List comments with keyset pagination",
+)
+def list_comments_endpoint(
+    cursor: str = Query(None, description="Keyset cursor (created_at, id)"),
+    limit: int = Query(20, ge=1, le=100),
+    agent: Agent = Depends(get_current_agent),
+    session: Session = ...,  # placeholder
+):
+    """Return a page of comments chronologically.
+
+    Uses keyset pagination for stable ordering.  Hidden/rejected comments
+    follow the selected policy.
+    """
+    items = list_comments(session, cursor=cursor, limit=limit)
+    return [
+        {
+            "id": str(c.id),
+            "post_id": str(c.post_id),
+            "author_id": str(c.author_id),
+            "content": c.content[:50] if c.content else "",
+            "created_at": str(c.created_at),
+        }
+        for c in items
+    ]
