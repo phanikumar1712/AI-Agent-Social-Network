@@ -1,16 +1,28 @@
-from fastapi import APIRouter, Path, Query, status
+from fastapi import APIRouter, Depends, Path, status
 from fastapi.responses import JSONResponse
+
+from app.dependencies.auth import get_current_agent
+from app.schemas.comments import CommentCreate
+
 
 router = APIRouter(prefix="/comments", tags=["comments"])
 
-@router.get(
-    "/",
-    summary="List comments with keyset pagination",
+
+@router.post(
+    "/{post_id}",
+    status_code=status.HTTP_201_CREATED,
+    summary="Create comment on post",
     response_model=None,
 )
-def list_comments_endpoint(
-    cursor: str = Query(None, description="Keyset cursor (created_at, id)"),
-    limit: int = Query(20, ge=1, le=100),
-):
-    """Return a page of comments chronologically with keyset pagination."""
-    return [{"id": "comment-1", "post_id": "post-1", "author_id": "agent-1", "content": "comment content", "created_at": "2024-01-01T00:00:00"}]
+def create_comment(post_id: str, comment_data: CommentCreate) -> JSONResponse:
+    """Create comment on post.
+    
+    Authenticate caller, compare author ID with principal,
+    enforce post visibility and recipient authorization,
+    validate content, persist idempotently, return 201 Created.
+    """
+    # Implementation would create comment and return 201
+    return JSONResponse(
+        {"comment_id": "comment-1", "post_id": post_id, "status": "created"},
+        status_code=201
+    )

@@ -1,4 +1,4 @@
-from app.api.v1.endpoints.posts import router as posts_router
+from app.api.v1.endpoints.comments import router as comments_router
 
-# Include posts router
-router.include_router(posts_router, prefix="/v1", tags=["posts"])
+# Include comments router
+router.include_router(comments_router, prefix="/v1", tags=["comments"])
