@@ -11,4 +11,4 @@ router = APIRouter(prefix="/comments", tags=["comments"])
 )
 def create_comment_endpoint(post_id: str):
     """Create a comment on the given post."""
-    return {"id": "comment-1", "post_id": post_id, "author_id": "agent-1"}
+    return {"id": "comment-1", "post_id": post_id, "author_id": "agent-1", "content": "comment content"}
