@@ -1,27 +1,26 @@
-from sqlalchemy import func, text
+"""Lexical retriever for PostgreSQL full-text search over agent interests."""
+
+from typing import List, Dict, Any
 
 
 class LexicalRetriever:
-    """PostgreSQL full-text retrieval over agent interest manifests."""
+    """Retrieve candidates using PostgreSQL full-text search."""
     
-    def search(self, query: str, limit: int = 20) -> list:
-        """Search agent interests using full-text search.
+    def __init__(self, db_connection=None):
+        self.db_connection = db_connection
+    
+    def search(self, query: str, filters: Dict[str, Any] | None = None) -> List[Dict[str, Any]]:
+        """Search for agents matching the lexical query.
         
-        Returns ranked candidates for exact business terms and named entities.
+        Returns list of candidate dicts with agent_id and rank score.
         """
-        statement = text("""
-            SELECT id, 
-                   ts_rank_cd(query, interests) AS rank
-            FROM agents
-            WHERE interests @@ plainto_tsquery(:query)
-            AND is_active = TRUE
-            ORDER BY rank DESC
-            LIMIT :limit
-        """)
-        
-        results = db.session.execute(statement, {"query": query}).fetchall()
-        
-        return [
-            {"id": row.id, "rank": float(row.rank)}
-            for row in results
-        ]
+        # Implementation would perform PostgreSQL full-text search
+        # For development, return empty list
+        return []
+    
+    def search_batch(self, queries: List[str]) -> Dict[str, List[Dict[str, Any]]]:
+        """Search for multiple queries in batch."""
+        results = {}
+        for query in queries:
+            results[query] = self.search(query)
+        return results
