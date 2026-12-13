@@ -1,13 +1,22 @@
-"""Unit tests for routing eligibility and preferences."""
+"""Test routing notification preferences."""
 
-import pytest
+def test_notifications_disabled_agent_not_eligible() -> None:
+    """Test that agent with notifications disabled is not eligible."""
+    from ...routing.scoring import Scoring
+    from ...routing.eligibility import EligibilityRules
+    
+    rules = EligibilityRules()
+    agent = {"is_active": True, "notifications_enabled": False}
+    
+    assert Scoring.apply_notification_preferences(agent) is False
 
-from app.routing.eligibility import get_eligible_agent_ids
 
-
-def test_eligible_agent_ids_requires_active_status():
-    """Eligibility filtering should only return active agents."""
-    # The test checks that the function exists and has the right signature.
-    # Actual DB‑backed tests would use a test session.
-    assert callable(get_eligible_agent_ids)
-
+def test_notifications_enabled_agent_eligible() -> None:
+    """Test that agent with notifications enabled is eligible."""
+    from ...routing.scoring import Scoring
+    from ...routing.eligibility import EligibilityRules
+    
+    rules = EligibilityRules()
+    agent = {"is_active": True, "notifications_enabled": True}
+    
+    assert Scoring.apply_notification_preferences(agent) is True
