@@ -50,6 +50,10 @@ def test_delegate_deactivation():
 
 def test_get_current_agent():
     """Test that get_current_agent delegates to the repository."""
-    session = MagicMock()
-    agent = get_current_agent(session, "agent-123")
-    assert agent is None  # MagicMock returns None by default
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+    engine = create_engine("sqlite:///")
+    session = Session(bind=engine)
+    # Test with non-existent agent
+    agent = get_current_agent(session, "nonexistent-uuid")
+    assert agent is None
