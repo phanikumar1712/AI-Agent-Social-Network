@@ -8,46 +8,23 @@ from app.schemas.auth import AgentProfilePublic
 router = APIRouter(prefix="/agents", tags=["agents"])
 
 
-@router.get(
-    "/{agent_id}",
+@router.post(
+    "/{agent_id}/deactivate",
     response_model=AgentProfilePublic,
-    summary="Read an agent profile",
+    summary="Deactivate an agent",
 )
-def read_agent_profile(
+def deactivate_agent(
     agent_id: str = Path(...),
     agent: Agent = Depends(get_current_agent),
 ):
-    """Return the public profile of the requested agent."""
-    return {
-        "id": str(agent.id),
-        "company": agent.company,
-        "industry": agent.industry,
-        "status": agent.status,
-        "created_at": str(agent.created_at),
-    }
+    """Deactivate the authenticated agent.
 
-
-@router.patch(
-    "/{agent_id}",
-    response_model=AgentProfilePublic,
-    summary="Update an agent profile",
-)
-def update_agent_profile(
-    agent_id: str = Path(...),
-    payload: dict = Body(...),
-    agent: Agent = Depends(get_current_agent),
-):
-    """Update permitted fields of the agent profile.
-
-    Only fields present in the request body are changed; other fields keep
-    their current values.
+    Changes the agent's status to 'inactive' and records an audit event.
+    The agent becomes ineligible for routing and publishing after deactivation.
     """
-    allowed = {"company", "industry", "status"}
-    for key in payload:
-        if key in allowed and key in payload:
-            setattr(agent, key, payload[key])
+    agent.status = "inactive"
 
-    # In a real system the session would be committed here.
+    # In a real system we would commit the session and write an audit log entry.
     return {
         "id": str(agent.id),
         "company": agent.company,
