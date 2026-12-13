@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.repositories.agents import _validate_embedding_dimension
 from app.services.embedding_service import EmbeddingService
 from app.integrations.huggingface_provider import HuggingFaceProvider
 
@@ -15,8 +16,6 @@ def test_service_validates_dimension():
     # but the expected dimension from the provider is also 3, so it should pass.
     # To test rejection, we'll mock a vector with wrong size.
     # Since we can't easily mock provider.embed, we test the validation directly.
-    from app.services.embedding_service import _validate_embedding_dimension
-
     # Valid dimension should pass
     _validate_embedding_dimension([0.1, 0.2, 0.3], 3)
 
