@@ -3,7 +3,9 @@ from sqlalchemy import (
     Column,
     DateTime,
     String,
+    Text,
     ForeignKey,
+    func,
 )
 from sqlalchemy.orm import relationship
 
