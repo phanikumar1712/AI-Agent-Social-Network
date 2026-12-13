@@ -33,6 +33,18 @@ def _get_embedding_service() -> EmbeddingService:
     return _embedding_service
 
 
+def _moderation_gate(content: str) -> str:
+    """Simple moderation check – in production this would call a dedicated service.
+
+    Returns ``"approved"`` if the content passes, otherwise ``"blocked"``.
+    """
+    forbidden = ["spam", "scam", "illegal"]
+    lowered = content.lower()
+    if any(word in lowered for word in forbidden):
+        return "blocked"
+    return "approved"
+
+
 def create_post_with_outbox(session: Session, payload: PostCreate, author_id: UUID) -> Post:
     """Create a post and its durable outbox event in one logical step.
 
@@ -42,6 +54,9 @@ def create_post_with_outbox(session: Session, payload: PostCreate, author_id: UU
     Additionally, a vector embedding is generated from the post title/content
     and stored with model metadata so that downstream routing can use semantic
     search.
+
+    A moderation gate is run before the post is considered published; blocked
+    posts are not routed and do not emit the ``post.published`` event.
     """
 
     # 1. persist the post
@@ -53,20 +68,28 @@ def create_post_with_outbox(session: Session, payload: PostCreate, author_id: UU
         expires_at=payload.expires_at,
     )
 
-    # 2. generate embedding from title + content
+    # 2. run moderation gate
+    moderation_status = _moderation_gate(payload.content)
+    post.moderation_status = moderation_status
+
+    # 3. generate embedding from title + content (only if moderation passed)
     emb_svc = _get_embedding_service()
-    try:
-        combined = f"{payload.title} {payload.content}"
-        vector, prov, model, dim = emb_svc.embed(combined)
-    except Exception:
-        # If embedding generation fails, persist the post without a vector;
-        # downstream routing will treat it as having no embedding.
+    if moderation_status == "approved":
+        try:
+            combined = f"{payload.title} {payload.content}"
+            vector, prov, model, dim = emb_svc.embed(combined)
+        except Exception:
+            vector = []
+            prov = "none"
+            model = settings.EMBEDDING_MODEL
+            dim = settings.EMBEDDING_DIMENSION
+    else:
         vector = []
         prov = "none"
         model = settings.EMBEDDING_MODEL
         dim = settings.EMBEDDING_DIMENSION
 
-    # 3. persist embedding, model, and dimension
+    # 4. persist embedding, model, and dimension
     from app.repositories.posts import update_post_embedding as _update_emb
 
     _update_emb(
@@ -78,18 +101,21 @@ def create_post_with_outbox(session: Session, payload: PostCreate, author_id: UU
         embedding_service=emb_svc,
     )
 
-    # 4. queue an outbox event for downstream workers
+    # 5. queue an outbox event for downstream workers
+    # Only publish events for approved posts; blocked posts get a different type
+    event_type = "post.created" if moderation_status == "approved" else "post.moderation_blocked"
     create_outbox_event(
         session,
         aggregate_id=post.id,
-        event_type="post.created",
+        event_type=event_type,
         payload={
             "title": post.title,
             "author_id": str(author_id),
+            "moderation_status": moderation_status,
         },
     )
 
-    # 5. refresh and return
+    # 6. refresh and return
     session.refresh(post)
     return post
 
