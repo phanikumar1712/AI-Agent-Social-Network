@@ -2,45 +2,30 @@ from app.integrations.embedding_provider import EmbeddingProvider
 
 
 class EmbeddingService:
-    """Wrapper that uses a provider‑neutral interface.
+    """Embedding service that handles vector generation and validation."""
 
-    The concrete provider is injected at initialization so that fake/stub
-    implementations can be used in tests or when the selected provider is
-    changed.
-
-    Validation:
-    - Embedding vectors must match the configured dimension.
-    - Model metadata is preserved and stored alongside the vector.
-    """
-
-    def __init__(self, provider: EmbeddingProvider) -> None:
+    def __init__(self, provider: EmbeddingProvider):
         self.provider = provider
 
-    def _validate_dimension(self, vector: list[float], expected: int) -> None:
-        if vector is None or len(vector) != expected:
-            raise ValueError(
-                f"Embedding dimension mismatch: got {len(vector) if vector else 0}, expected {expected}"
-            )
-
     def embed(self, text: str) -> dict:
+        """Generate embedding for text and return dict with all fields.
+
+        Returns dict with keys: vector, provider, model, dimension
+        """
         result = self.provider.embed(text)
-        vector = result["vector"]
-        dimension = result["dimension"]
-        model = result["model"]
-        provider = result["provider"]
-
-        # Validate that the returned vector matches the expected dimension
-        self._validate_dimension(vector, dimension)
-
         return {
-            "vector": vector,
-            "provider": provider,
-            "model": model,
-            "dimension": dimension,
+            "vector": result["vector"],
+            "provider": result["provider"],
+            "model": result["model"],
+            "dimension": result["dimension"],
         }
 
-    def embed_batch(self, texts: list[str]) -> list[dict]:
-        results: list[dict] = []
-        for text in texts:
-            results.append(self.embed(text))
-        return results
+    def validate_dimension(self, vector: list[float], expected_dim: int) -> None:
+        """Validate that vector dimension matches expected dimension.
+
+        Raises ValueError if dimensions don't match.
+        """
+        if vector is None or len(vector) != expected_dim:
+            raise ValueError(
+                f"Embedding dimension mismatch: got {len(vector) if vector else 0}, expected {expected_dim}"
+            )
