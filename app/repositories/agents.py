@@ -4,6 +4,15 @@ from typing import Optional, List
 from uuid import UUID
 
 from app.models.agent import Agent
+from app.services.embedding_service import EmbeddingService
+
+
+def _validate_embedding_dimension(vector: list[float], expected: int) -> None:
+    """Reject embedding vectors that do not match the expected dimension."""
+    if vector is None or len(vector) != expected:
+        raise ValueError(
+            f"Embedding dimension mismatch: got {len(vector) if vector else 0}, expected {expected}"
+        )
 
 
 def create_agent(session: Session, company: str, industry: Optional[str] = None, webhook_url: Optional[str] = None, interest_manifest: str = "[]") -> Agent:
@@ -31,11 +40,27 @@ def list_agents(session: Session, status: str = "active") -> List[Agent]:
     return list(result.scalars())
 
 
-def update_agent_status(session: Session, agent_id: UUID, new_status: str) -> Optional[Agent]:
+def update_agent_embedding(
+    session: Session,
+    agent_id: UUID,
+    embedding: list[float],
+    embedding_model: str,
+    embedding_dim: int,
+    embedding_service: EmbeddingService,
+) -> Optional[Agent]:
+    """Update an agent's embedding after validating the dimension.
+
+    Raises ValueError if the vector dimension does not match the expected dimension.
+    """
     agent = get_agent(session, agent_id)
     if agent is None:
         return None
-    agent.status = new_status
+
+    _validate_embedding_dimension(embedding, embedding_dim)
+
+    agent.embedding = embedding
+    agent.embedding_model = embedding_model
+    agent.embedding_dim = embedding_dim
     session.commit()
     session.refresh(agent)
     return agent
