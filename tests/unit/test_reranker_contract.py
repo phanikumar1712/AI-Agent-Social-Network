@@ -1,36 +1,28 @@
-"""Unit tests for the provider‑neutral reranker contract."""
+"""Contract test for reranker interface."""
 
-import pytest
-
-from app.integrations.reranker_provider import RerankerProvider
-
-
-class DummyReranker:
-    """Fake provider that returns deterministic scores."""
-
-    def rerank(
-        self,
-        post_text: str,
-        candidates: list,
-        max_candidates: int = 20,
-    ):
-        results = [
-            (cid, 1.0 / (i + 1), "dummy", "dummy-model")
-            for i, (cid, _) in enumerate(candidates[:max_candidates])
-        ]
-        return results, None
+def test_reranker_provider_contract() -> None:
+    """Test that reranker provider implements required interface."""
+    from app.integrations.reranker_provider import RerankerProvider
+    
+    # Subclass must implement rerank method
+    import inspect
+    assert hasattr(RerankerProvider, "rerank")
 
 
-def test_dummy_reranker_returns_sorted_scores():
-    """A dummy reranker should return results sorted by score descending."""
-    provider = DummyReranker()
-    candidate_ids = ["c-1", "c-2", "c-3"]
-    results, error = provider.rerank(
-        post_text="test post",
-        candidates=[("c-1", {}), ("c-2", {}), ("c-3", {})],
-        max_candidates=3,
-    )
-    assert error is None
-    assert len(results) == 3
-    # Scores should be 1.0, 0.5, 0.333...
-    assert results[0][1] >= results[1][1] >= results[2][1]
+def test_dummy_reranker_basic() -> None:
+    """Test that dummy reranker works correctly."""
+    from app.routing.reranker import DummyReranker
+    
+    reranker = DummyReranker()
+    candidates = [{"id": "c1"}, {"id": "c2"}, {"id": "c3"}]
+    result = reranker.re_rank({"post": "test"}, candidates, top_k=2)
+    assert len(result) == 2
+    assert "relevance_score" in result[0]
+
+
+def test_reranker_provider_dummy() -> None:
+    """Test that DummyReranker implements RerankerProvider interface."""
+    from app.integrations.reranker_provider import DummyReranker as DR
+    from app.integrations.reranker_provider import RerankerProvider
+    
+    assert issubclass(DR, RerankerProvider)

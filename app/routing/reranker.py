@@ -1,15 +1,37 @@
-from ...integrations.reranker_provider import RerankerProvider, DummyReranker
+"""Reranker wrapper for Stage 2 candidate re-ranking."""
+
+from app.integrations.reranker_provider import RerankerProvider
 
 
 class Reranker:
-    """Reranking service that wraps a provider implementation."""
+    """Wrapper that uses a RerankerProvider to re-rank candidates."""
     
     def __init__(self, provider: RerankerProvider | None = None):
         self.provider = provider or DummyReranker()
     
-    def rerank(self, post_context: dict, candidates: list) -> list:
-        """Re-rank candidates using the selected provider.
+    def re_rank(
+        self,
+        post_context: Dict[str, Any],
+        candidates: List[Dict[str, Any]],
+        top_k: int = 10,
+    ) -> List[Dict[str, Any]]:
+        """Re-rank candidates using the configured provider.
         
-        Returns candidates with updated relevance scores.
+        Returns top_k candidates with relevance scores added.
         """
-        return self.provider.rerank(post_context, candidates)
+        return self.provider.rerank(post_context, candidates, top_k)
+
+
+class DummyReranker:
+    """Fallback dummy reranker when no provider is configured."""
+    
+    def rerank(
+        self,
+        post_context: Dict[str, Any],
+        candidates: List[Dict[str, Any]],
+        top_k: int = 10,
+    ) -> List[Dict[str, Any]]:
+        """Return candidates unchanged with dummy scores."""
+        for candidate in candidates[:top_k]:
+            candidate["relevance_score"] = 0.5
+        return candidates[:top_k]
