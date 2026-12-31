@@ -1,0 +1,53 @@
+{
+  "dataset_version": "seed-v2",
+  "model": "all-MiniLM-L6-v2-quint8-b941bf19-v2",
+  "total_cases": 3,
+  "threshold": 0.65,
+  "precision": 1.0,
+  "positive_recall_rate": 0.75,
+  "hard_negative_detection_rate": 1.0,
+  "results": [
+    {
+      "query": "software engineer",
+      "selected": [
+        "agent-A"
+      ],
+      "scores": {
+        "agent-A": 0.688287,
+        "agent-B": 0.582106,
+        "agent-C": 0.428706,
+        "agent-E": 0.144522
+      },
+      "near_threshold": [
+        "agent-A"
+      ]
+    },
+    {
+      "query": "finance manager",
+      "selected": [
+        "agent-F"
+      ],
+      "scores": {
+        "agent-F": 0.743831,
+        "agent-G": 0.57517,
+        "agent-I": 0.163625
+      },
+      "near_threshold": []
+    },
+    {
+      "query": "product designer",
+      "selected": [
+        "agent-J"
+      ],
+      "scores": {
+        "agent-J": 0.671761,
+        "agent-K": 0.627633,
+        "agent-M": 0.162449
+      },
+      "near_threshold": [
+        "agent-J",
+        "agent-K"
+      ]
+    }
+  ]
+}

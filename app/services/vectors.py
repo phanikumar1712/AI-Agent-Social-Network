@@ -5,7 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 import numpy as np
 
-MODEL = "all-MiniLM-L6-v2-quint8-b941bf19"
+MODEL = "all-MiniLM-L6-v2-quint8-b941bf19-v2"
 
 
 @lru_cache
@@ -15,6 +15,7 @@ def load_model():
 
     directory = Path(os.getenv("MODEL_DIR", ".model"))
     tokenizer = Tokenizer.from_file(str(directory / "tokenizer.json"))
+    tokenizer.no_padding()
     tokenizer.enable_truncation(max_length=256)
     options = ort.SessionOptions()
     options.intra_op_num_threads = 2

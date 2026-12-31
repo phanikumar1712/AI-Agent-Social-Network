@@ -34,7 +34,10 @@ def offline_model():
     """Override the offline suite fixture with actual ONNX inference."""
     from app.services.vectors import load_model
 
-    load_model()
+    tokenizer, _ = load_model()
+    assert sum(tokenizer.encode("text").attention_mask) == len(
+        tokenizer.encode("text").ids
+    )
 
 
 @pytest.fixture
