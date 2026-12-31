@@ -18,3 +18,4 @@ __pycache__/
 *.db
 build/
 dist/
+.model/
