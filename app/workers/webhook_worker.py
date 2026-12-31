@@ -1,65 +1,71 @@
-class WebhookWorker:
-    """Delivery worker that claims due jobs and sends webhook POST requests."""
-    
-    def __init__(self, delivery_repo, signing, secret_service):
-        self.delivery_repo = delivery_repo
-        self.signing = signing
-        self.secret_service = secret_service
-    
-    def claim_and_deliver(self, max_deliveries: int = 10) -> list:
-        """Claim due delivery jobs and process them.
-        
-        Returns list of delivery results with status and metadata.
-        """
-        deliveries = self.delivery_repo.claim_due(max_deliveries)
-        results = []
-        
-        for delivery in deliveries:
-            # Load recipient endpoint and active key
-            key_id = self._get_key_id(delivery)
-            
-            # Build payload
-            payload = self._build_payload(delivery)
-            
-            # Sign exact bytes
-            timestamp = int(time.time())
-            signature = self.signing.sign(payload, timestamp, key_id)
-            
-            # Send HTTPS POST with size limits
-            try:
-                result = self._send_post(delivery.endpoint, payload, signature)
-                self.delivery_repo.record_result(delivery.id, result)
-                results.append({"delivery_id": delivery.id, "status": "success"})
-            except Exception as exc:
-                self.delivery_repo.record_result(delivery.id, {"status": "failed", "error": str(exc)})
-                results.append({"delivery_id": delivery.id, "status": "failed"})
-        
-        return results
-    
-    def _get_key_id(self, delivery) -> str:
-        """Get the active signing key ID for a delivery."""
-        return "v1"
-    
-    def _build_payload(self, delivery) -> bytes:
-        """Build the webhook payload bytes from a delivery."""
-        from ...services.webhook_payload import WebhookPayloadBuilder
-        return WebhookPayloadBuilder.build(
-            event_id=delivery.event_id,
-            event_type=delivery.event_type,
-            created_at=delivery.created_at,
-            delivery_id=delivery.delivery_id,
-            post=delivery.post_data,
-            publisher_summary=delivery.publisher_summary,
+import json
+import httpx
+from fastapi import HTTPException
+from sqlalchemy import select
+from app.models import Agent, RoutingLog, RoutingRun, Post, WebhookSecret
+from app.repositories.deliveries import due, record
+from app.services import destinations
+from app.services.keys import cipher
+from app.services.visibility import visible
+from app.services.webhook_signing import WebhookSigning
+
+
+def dispatch(db, send=destinations.send):
+    job = due(db)
+    if not job:
+        return False
+    log = db.get(RoutingLog, job.routing_log_id)
+    run = db.get(RoutingRun, log.run_id)
+    post = db.scalar(select(Post).where(Post.id == run.post_id, *visible()))
+    agent = db.get(Agent, job.recipient_agent_id)
+    key = db.scalar(
+        select(WebhookSecret).where(
+            WebhookSecret.agent_id == agent.id, WebhookSecret.status == "active"
+        )
+    )
+    if (
+        not post
+        or agent.status != "active"
+        or not key
+        or log.decision_state != "selected"
+    ):
+        record(db, job, None, "ineligible")
+    else:
+        body = json.dumps(
+            {
+                "event_type": "post.match_found",
+                "event_id": run.id,
+                "delivery_id": job.id,
+                "recipient_id": agent.id,
+                "post": {
+                    "id": post.id,
+                    "author_id": post.author_id,
+                    "title": post.title,
+                    "content": post.content,
+                },
+            },
+            ensure_ascii=False,
+            separators=(",", ":"),
         ).encode()
-    
-    def _send_post(self, endpoint: str, payload: bytes, signature: dict) -> dict:
-        """Send HTTPS POST with strict limits."""
-        import httpx
-        
-        # Enforce response size limit
-        with httpx.Client(timeout=10.0, limits=httpx.Limits(max_response_size=10000)) as client:
-            resp = client.post(endpoint, content=payload, headers={"X-Signature": signature["s"]})
-            return {
-                "status_code": resp.status_code,
-                "response": resp.text[:500] if resp.text else "",
-            }
+        signing = WebhookSigning(
+            cipher().decrypt(key.secret_ciphertext.encode()).decode()
+        )
+        signature = signing.sign(body)
+        headers = {
+            "Content-Type": "application/json",
+            "X-Webhook-Key-Id": key.key_id,
+            "X-Webhook-Timestamp": str(signature["timestamp"]),
+            "X-Webhook-Signature": signature["signature"],
+        }
+        try:
+            status = send(agent.webhook_url, body, headers)
+        except (httpx.TimeoutException, TimeoutError):
+            record(db, job, None, "timeout")
+        except (httpx.HTTPError, OSError):
+            record(db, job, None, "connection_reset")
+        except HTTPException:
+            record(db, job, None, "invalid_destination")
+        else:
+            record(db, job, status)
+    db.commit()
+    return True
