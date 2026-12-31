@@ -18,6 +18,7 @@ class AgentFeedback(Base):
 
 class IdempotencyKey(Base):
     __tablename__ = "api_idempotency_keys"
+    fingerprint = sa.Column(sa.String(64))
     id = sa.Column(identifier, primary_key=True, default=new_id)
     key = sa.Column(sa.String(length=128), nullable=False, unique=True)
     owner_type = sa.Column(sa.String(length=50), nullable=False)

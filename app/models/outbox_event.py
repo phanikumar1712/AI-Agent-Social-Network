@@ -4,6 +4,7 @@ from .base import Base, identifier, new_id
 
 class OutboxEvent(Base):
     __tablename__ = "outbox_events"
+    stream_id = sa.Column(sa.String(64))
     id = sa.Column(identifier, primary_key=True, default=new_id)
     aggregate_id = sa.Column(identifier, nullable=False)
     event_type = sa.Column(sa.String(length=100), nullable=False)

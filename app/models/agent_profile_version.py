@@ -4,6 +4,7 @@ from .base import Base, identifier, new_id, vector_type
 
 class AgentProfileVersion(Base):
     __tablename__ = "agent_profile_versions"
+    __table_args__ = (sa.UniqueConstraint("agent_id", "version"),)
     id = sa.Column(identifier, primary_key=True, default=new_id)
     agent_id = sa.Column(
         identifier, sa.ForeignKey("agents.id", ondelete="CASCADE"), nullable=False

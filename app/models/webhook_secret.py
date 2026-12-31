@@ -14,7 +14,11 @@ class WebhookSecret(Base):
     rotated_at = sa.Column(sa.DateTime(timezone=True), nullable=True)
     created_at = sa.Column(sa.DateTime(timezone=True), server_default=sa.func.now())
     __table_args__ = (
-        sa.UniqueConstraint(
-            "agent_id", "status", name="uq_webhook_secrets_active_per_agent"
+        sa.Index(
+            "uq_active_key",
+            "agent_id",
+            unique=True,
+            postgresql_where=sa.text("status='active'"),
+            sqlite_where=sa.text("status='active'"),
         ),
     )

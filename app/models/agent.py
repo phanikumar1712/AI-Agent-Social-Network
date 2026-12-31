@@ -4,6 +4,7 @@ from .base import Base, identifier, new_id, vector_type
 
 class Agent(Base):
     __tablename__ = "agents"
+    token_hash = sa.Column(sa.String(64), unique=True)
     id = sa.Column(identifier, primary_key=True, default=new_id)
     company = sa.Column(sa.String(length=255), nullable=False)
     industry = sa.Column(sa.String(length=100), nullable=True)

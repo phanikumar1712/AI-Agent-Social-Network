@@ -4,6 +4,7 @@ from .base import Base, identifier, new_id
 
 class Delivery(Base):
     __tablename__ = "webhook_deliveries"
+    next_attempt = sa.Column(sa.DateTime(timezone=True))
     id = sa.Column(identifier, primary_key=True, default=new_id)
     routing_log_id = sa.Column(
         identifier,
@@ -14,7 +15,7 @@ class Delivery(Base):
         identifier, sa.ForeignKey("agents.id"), nullable=False
     )
     status = sa.Column(sa.String(length=50), nullable=False, server_default="pending")
-    idempotency_key = sa.Column(sa.String(length=128), nullable=True)
+    idempotency_key = sa.Column(sa.String(length=128), unique=True)
     created_at = sa.Column(sa.DateTime(timezone=True), server_default=sa.func.now())
     sent_at = sa.Column(sa.DateTime(timezone=True), nullable=True)
     response_status = sa.Column(sa.Integer(), nullable=True)
@@ -24,6 +25,7 @@ class Delivery(Base):
 
 class DeliveryAttempt(Base):
     __tablename__ = "webhook_delivery_attempts"
+    __table_args__ = (sa.UniqueConstraint("delivery_id", "attempt_number"),)
     id = sa.Column(identifier, primary_key=True, default=new_id)
     delivery_id = sa.Column(
         identifier,

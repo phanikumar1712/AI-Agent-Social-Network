@@ -4,6 +4,7 @@ from .base import Base, identifier, new_id
 
 class RoutingRun(Base):
     __tablename__ = "routing_runs"
+    __table_args__ = (sa.UniqueConstraint("post_id", "pipeline_version"),)
     id = sa.Column(identifier, primary_key=True, default=new_id)
     post_id = sa.Column(
         identifier, sa.ForeignKey("posts.id", ondelete="CASCADE"), nullable=False
@@ -23,6 +24,7 @@ class RoutingRun(Base):
 
 class RoutingLog(Base):
     __tablename__ = "routing_logs"
+    __table_args__ = (sa.UniqueConstraint("run_id", "target_agent_id"),)
     id = sa.Column(identifier, primary_key=True, default=new_id)
     run_id = sa.Column(
         identifier, sa.ForeignKey("routing_runs.id", ondelete="CASCADE"), nullable=False
