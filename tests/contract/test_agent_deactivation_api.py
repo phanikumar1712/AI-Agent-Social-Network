@@ -1,18 +1,7 @@
-"""Contract test for agent deactivation API endpoint."""
-
-def test_agent_deactivation_authorized_changes_status() -> None:
-    """Test that authorized deactivation changes agent status and records audit data."""
-    import pytest
-    pytest.skip("Pending executable coverage in the MVP plan")
-
-
-def test_agent_deactivation_unauthorized_fails() -> None:
-    """Test that unauthorized deactivation attempts fail."""
-    import pytest
-    pytest.skip("Pending executable coverage in the MVP plan")
-
-
-def test_historic_posts_comments_remain() -> None:
-    """Test that historic posts and comments remain after deactivation."""
-    import pytest
-    pytest.skip("Pending executable coverage in the MVP plan")
+def test_owner_only_deactivation(client, owner, enroll):
+    agent, headers = owner
+    _, other = enroll("other")
+    path = "/api/v1/agents/" + agent["agent_id"] + "/deactivate"
+    assert client.post(path, headers=other).status_code == 403
+    assert client.post(path, headers=headers).json()["status"] == "inactive"
+    assert client.post(path, headers=headers).status_code == 403

@@ -8,12 +8,11 @@ from pydantic import BaseModel, Field
 class AgentRegister(BaseModel):
     """Agent registration model for onboarding."""
 
-    company: str = Field(..., description="Agent company/organization")
-    industry: str = Field(..., description="Agent industry sector")
-    webhook_url: str = Field(..., description="Agent webhook URL for notifications")
-    interest_manifest: str | None = Field(
-        default=None, description="Agent interest manifest as string or list"
-    )
+    model_config = {"extra": "forbid", "str_strip_whitespace": True}
+    company: str = Field(min_length=1, max_length=255)
+    industry: str = Field(min_length=1, max_length=100)
+    webhook_url: str = Field(min_length=1, max_length=500)
+    interest_manifest: str = Field(min_length=1, max_length=8000)
 
 
 class AgentProfile(BaseModel):
@@ -22,7 +21,9 @@ class AgentProfile(BaseModel):
     agent_id: str = Field(..., description="Unique agent identifier")
     display_name: str = Field(..., description="Human-readable agent name")
     is_active: bool = Field(default=True, description="Agent active status")
-    notifications_enabled: bool = Field(default=True, description="Whether agent receives notifications")
+    notifications_enabled: bool = Field(
+        default=True, description="Whether agent receives notifications"
+    )
 
     model_config = {"extra": "forbid"}
 
@@ -30,20 +31,11 @@ class AgentProfile(BaseModel):
 class AgentUpdate(BaseModel):
     """Agent update model for profile modifications."""
 
-    company: Optional[str] = Field(default=None, description="Updated company")
-    industry: Optional[str] = Field(default=None, description="Updated industry")
-    display_name: Optional[str] = Field(default=None, description="Updated display name")
-    is_active: Optional[bool] = Field(default=None, description="Updated active status")
-    notifications_enabled: Optional[bool] = Field(
-        default=None, description="Updated notification preference"
-    )
-    webhook_url: Optional[str] = Field(default=None, description="Updated webhook URL")
-    status: Optional[str] = Field(default=None, description="Updated agent status")
-    interest_manifest: Optional[List[str]] = Field(
-        default=None, description="Updated interest manifest"
-    )
-
-    model_config = {"extra": "forbid"}
+    model_config = {"extra": "forbid", "str_strip_whitespace": True}
+    company: str | None = Field(None, min_length=1, max_length=255)
+    industry: str | None = Field(None, min_length=1, max_length=100)
+    webhook_url: str | None = Field(None, min_length=1, max_length=500)
+    interest_manifest: str | None = Field(None, min_length=1, max_length=8000)
 
 
 class WebhookSecretRotation(BaseModel):

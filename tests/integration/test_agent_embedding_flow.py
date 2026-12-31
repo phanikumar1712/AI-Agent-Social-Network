@@ -37,7 +37,7 @@ def test_update_agent_profile_regenerates_embedding(test_client, db_session):
     update_payload = {
         "interest_manifest": '{"interests": ["ml", "nlp"]}',
     }
-    updated = update_agent_profile(agent.id, update_payload, db_session)
+    updated = update_agent_profile(db_session, agent.id, update_payload)
     assert updated is not None
     # Embedding should have been regenerated (different vector)
     assert updated.embedding_dim == 384

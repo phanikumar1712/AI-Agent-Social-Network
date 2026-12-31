@@ -22,11 +22,20 @@ def db_session(db):
 
 
 @pytest.fixture
-def client():
+def client(db, monkeypatch):
     from fastapi.testclient import TestClient
     from app.factory import create_app
 
-    with TestClient(create_app()) as client:
+    from app.core.database import get_session
+    from app.services import destinations
+    from cryptography.fernet import Fernet
+
+    monkeypatch.setenv("REGISTRATION_TOKEN", "operator")
+    monkeypatch.setenv("WEBHOOK_MASTER_KEY", Fernet.generate_key().decode())
+    monkeypatch.setattr(destinations, "resolve", lambda url: None)
+    app = create_app()
+    app.dependency_overrides[get_session] = lambda: db
+    with TestClient(app) as client:
         yield client
 
 
@@ -48,3 +57,34 @@ def offline_model(monkeypatch):
 
     monkeypatch.setattr(vectors, "encode", encode)
     monkeypatch.setattr(vectors, "MODEL", "test-only")
+
+
+@pytest.fixture
+def enroll(client):
+    import secrets
+
+    def create(name="demo"):
+        token = secrets.token_hex(32)
+        response = client.post(
+            "/api/v1/agents/",
+            headers={
+                "Authorization": "Bearer operator",
+                "X-Agent-Token": token,
+                "X-Webhook-Secret": secrets.token_hex(32),
+            },
+            json={
+                "company": name,
+                "industry": "retail",
+                "interest_manifest": "payments",
+                "webhook_url": f"https://example.com/{name}",
+            },
+        )
+        assert response.status_code == 201, response.text
+        return response.json(), {"Authorization": f"Bearer {token}"}
+
+    return create
+
+
+@pytest.fixture
+def owner(enroll):
+    return enroll()

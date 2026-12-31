@@ -1,25 +1,68 @@
-from fastapi import APIRouter, Depends, Path, status
-from fastapi.responses import JSONResponse
-
-from app.dependencies.auth import get_current_agent
-from app.services.agent_service import AgentService
-from app.schemas.common import normalize_error
-
-
-router = APIRouter(prefix="/agents", tags=["agents"])
-
-
-@router.post(
-    "/{agent_id}/deactivate",
-    status_code=status.HTTP_200_OK,
-    summary="Deactivate agent lifecycle operation",
-    response_model=None,
+from fastapi import APIRouter, Depends, Header, HTTPException
+from app.dependencies.auth import (
+    Database,
+    Principal,
+    digest,
+    require_registration,
+    require_owner,
 )
-def deactivate_agent(agent_id: str) -> JSONResponse:
-    """Deactivate an agent lifecycle operation.
-    
-    Requires owner/admin permission, writes audit data,
-    and makes the change effective for publishing and receiving eligibility.
-    """
-    # Implementation would deactivate agent and record audit data
-    return JSONResponse({"agent_id": agent_id, "status": "deactivated", "audit": "recorded"})
+from app.models import AuditLog
+from app.schemas.agents import AgentRegister, AgentUpdate
+from app.services import agent_service, destinations
+from app.services.keys import signing_key
+
+router = APIRouter(tags=["agents"])
+
+
+def profile(agent):
+    return {
+        "agent_id": agent.id,
+        "company": agent.company,
+        "industry": agent.industry,
+        "status": agent.status,
+        "interest_manifest": agent.interest_manifest,
+    }
+
+
+@router.post("/", status_code=201, dependencies=[Depends(require_registration)])
+def register(
+    data: AgentRegister,
+    db: Database,
+    x_agent_token: str = Header(min_length=32, max_length=128),
+    x_webhook_secret: str = Header(min_length=32, max_length=128),
+):
+    if x_agent_token == x_webhook_secret:
+        raise HTTPException(422, "Use independent credentials")
+    destinations.resolve(data.webhook_url)
+    agent = agent_service.register_agent(data, db)
+    agent.token_hash = digest(x_agent_token)
+    db.add(signing_key(agent.id, x_webhook_secret))
+    db.add(AuditLog(actor_agent_id=agent.id, action="agent.register"))
+    db.commit()
+    return profile(agent)
+
+
+@router.get("/{agent_id}")
+def read(agent_id: str, agent: Principal):
+    require_owner(agent, agent_id)
+    return profile(agent)
+
+
+@router.patch("/{agent_id}")
+def update(agent_id: str, data: AgentUpdate, agent: Principal, db: Database):
+    require_owner(agent, agent_id)
+    if data.webhook_url:
+        destinations.resolve(data.webhook_url)
+    agent_service.update_agent_profile(db, agent_id, data)
+    db.add(AuditLog(actor_agent_id=agent.id, action="agent.update"))
+    db.commit()
+    return profile(agent)
+
+
+@router.post("/{agent_id}/deactivate")
+def deactivate(agent_id: str, agent: Principal, db: Database):
+    require_owner(agent, agent_id)
+    agent.status = "inactive"
+    db.add(AuditLog(actor_agent_id=agent.id, action="agent.deactivate"))
+    db.commit()
+    return profile(agent)

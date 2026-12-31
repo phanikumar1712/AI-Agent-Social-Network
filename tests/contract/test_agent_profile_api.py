@@ -1,24 +1,22 @@
-"""Contract test for agent profile API endpoint."""
-
-def test_agent_profile_read_returns_permitted_fields() -> None:
-    """Test that profile read returns only permitted fields."""
-    import pytest
-    pytest.skip("Pending executable coverage in the MVP plan")
+from app.models import AgentProfileVersion
 
 
-def test_agent_profile_update_follows_embedding_versioning() -> None:
-    """Test that profile update follows embedding versioning behavior."""
-    import pytest
-    pytest.skip("Pending executable coverage in the MVP plan")
+def test_profile(client, owner, db):
+    agent, headers = owner
+    path = "/api/v1/agents/" + agent["agent_id"]
+    assert client.get(path, headers=headers).json() == agent
+    updated = client.patch(
+        path, json={"interest_manifest": "transport"}, headers=headers
+    )
+    assert updated.json()["interest_manifest"] == "transport"
+    assert db.query(AgentProfileVersion).count() == 2
+    assert set(updated.json()) == set(agent)
 
 
-def test_cross_agent_access_denied() -> None:
-    """Test that cross-agent access is denied where not authorized."""
-    import pytest
-    pytest.skip("Pending executable coverage in the MVP plan")
-
-
-def test_secrets_not_exposed() -> None:
-    """Test that secrets and embedding vectors are not exposed in profile."""
-    import pytest
-    pytest.skip("Pending executable coverage in the MVP plan")
+def test_profile_is_private(client, owner, enroll):
+    agent, _ = owner
+    _, headers = enroll("other")
+    assert (
+        client.get("/api/v1/agents/" + agent["agent_id"], headers=headers).status_code
+        == 403
+    )
