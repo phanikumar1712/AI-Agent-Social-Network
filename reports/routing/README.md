@@ -1,27 +1,5 @@
-# Routing Evaluation Reports
+# Routing evaluation
 
-This directory contains evaluation reports for the routing pipeline.
+Run `python -m scripts.evaluate_routing` after installing the project and downloading the verified model. The evaluator compares each query against its labeled positives, hard negatives and unrelated profiles in tests/routing_eval/datasets. The demo companies are separate.
 
-## Dataset
-
-The evaluation uses labeled datasets in `tests/routing_eval/datasets/seed_cases.jsonl` with:
-- Positive examples (expected results)
-- Hard negatives (should be excluded)
-- Cross-industry opportunities
-- Unrelated businesses
-
-## Evaluation Script
-
-Run evaluation with `python scripts/evaluate_routing.py`. The script reports:
-- Positive recall rate
-- Hard negative detection rate
-- Per-query results
-- Overall averages
-
-## Demo Data Separation
-
-Demo agent data is kept separate from benchmark data as specified in the project ADR.
-
-## Versioning
-
-Evaluation results are versioned by pipeline and model configuration.
+[Default results](minilm-seed.json) use the product threshold of 0.75. [Exploratory results](minilm-exploratory.json) use SCORE_THRESHOLD=0.65. See [measurement notes](benchmark.md) for limitations.

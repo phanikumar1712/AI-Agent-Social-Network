@@ -6,29 +6,11 @@
 - Feature branches are created from `main` and merged via pull requests
 - Branch naming: `feature/<short-description>`, `bugfix/<issue>`, `docs/<topic>`
 
-## Conventional Commit Format
+## Commit subjects
 
-All commits must follow the Conventional Commit format:
+Use a short imperative sentence without a type or scope prefix. For example, `Persist routing decisions before acknowledging events`. Include verification and relevant limitations in the body.
 
-```
-<type>(<scope>): <description>
-
-[optional body]
-
-[optional footer]
-```
-
-### Commit Types
-
-- `feat`: A new feature
-- `fix`: A bug fix
-- `docs`: Documentation changes
-- `style`: Formatting, missing semi-colons, etc.
-- `refactor`: Code change that neither fixes a bug nor adds a feature
-- `test`: Adding missing tests
-- `chore`: Changes that don't bug fix or feature add
-
-### Small Commit Rule
+## Small Commit Rule
 
 - Each commit should represent one coherent change
 - Include tests where practical
@@ -36,7 +18,7 @@ All commits must follow the Conventional Commit format:
 
 ## Pull Request Checklist
 
-- [ ] Commit follows Conventional Commit format
+- [ ] Commit has a clear, prefix-free subject
 - [ ] Tests are included and passing
 - [ ] No unrelated changes in the same commit
 - [ ] Documentation is updated if needed
