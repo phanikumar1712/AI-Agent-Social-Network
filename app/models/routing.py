@@ -1,4 +1,3 @@
-from ...models.outbox_event import OutboxEvent
 
 
 class RoutingRun:
