@@ -1,16 +1,15 @@
 from datetime import datetime, timezone, timedelta
 from random import uniform
 from sqlalchemy import select, or_, func
-from app.models import Agent, Delivery, DeliveryAttempt
+from app.models import Delivery, DeliveryAttempt
 from app.services.webhook_retry import WebhookRetry
 from app.core.config import settings
 
 
 def due(db):
-    # Lock both the job and recipient, so parallel workers skip busy recipients.
-    return db.scalar(
+    # A recipient may immediately call back into the API. Never lock its agent row.
+    query = (
         select(Delivery)
-        .join(Agent)
         .where(
             Delivery.status == "pending",
             or_(Delivery.next_attempt.is_(None), Delivery.next_attempt <= func.now()),
@@ -19,6 +18,20 @@ def due(db):
         .limit(1)
         .with_for_update(skip_locked=True)
     )
+    if db.get_bind().dialect.name != "postgresql":
+        return db.scalar(query)
+    busy = []
+    while (
+        job := db.scalar(query.where(Delivery.recipient_agent_id.not_in(busy)))
+    ) is not None:
+        if db.scalar(
+            select(
+                func.pg_try_advisory_xact_lock(func.hashtext(job.recipient_agent_id))
+            )
+        ):
+            return job
+        busy.append(job.recipient_agent_id)
+    return None
 
 
 def record(db, job, status, error=None):
