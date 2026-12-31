@@ -1,38 +1,59 @@
-version: "3.8"
+x-runtime: &runtime
+  image: aisn-mvp:local
+  build: .
+  environment:
+    DATABASE_URL: postgresql+psycopg2://app:${POSTGRES_PASSWORD:?generate local settings}@postgres/app
+    REDIS_URL: redis://redis:6379/0
+    WEBHOOK_MASTER_KEY: ${WEBHOOK_MASTER_KEY:?generate local settings}
+    REGISTRATION_TOKEN: ${REGISTRATION_TOKEN:?generate local settings}
+  depends_on:
+    migrate: {condition: service_completed_successfully}
+    redis: {condition: service_healthy}
+  restart: unless-stopped
 
 services:
-  # API service
-  api:
-    build: .
-    command: python -m app.factory
-    ports:
-      - "8000:8000"
-    environment:
-      - ENVIRONMENT=development
-    depends_on:
-      - postgres
-      - redis
-
-  # PostgreSQL with pgvector
   postgres:
-    image: postgis/postgis:13-3
+    image: pgvector/pgvector:pg16
     environment:
-      - POSTGRES_DB=app
-      - POSTGRES_USER=app
-      - POSTGRES_PASSWORD=app
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
-
-  # Redis for Streams
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?generate local settings}
+    volumes: ["postgres_data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "app", "-d", "app"]
+      interval: 3s
+      retries: 20
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes"]
-    volumes:
-      - redis_data:/data
-    ports:
-      - "6379:6379"
+    volumes: ["redis_data:/data"]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 3s
+      retries: 20
+  migrate:
+    <<: *runtime
+    command: ["python","-m","alembic","upgrade","head"]
+    restart: "no"
+    depends_on:
+      postgres: {condition: service_healthy}
+  api:
+    <<: *runtime
+    ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready')"]
+      interval: 5s
+      timeout: 10s
+      retries: 15
+  publisher:
+    <<: *runtime
+    command: ["python","-m","app.workers.commands","publish"]
+  routing:
+    <<: *runtime
+    command: ["python","-m","app.workers.commands","routing"]
+  webhook:
+    <<: *runtime
+    command: ["python","-m","app.workers.commands","webhook"]
 
 volumes:
   postgres_data:

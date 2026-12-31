@@ -1,20 +1,11 @@
 FROM python:3.11-slim
-
-WORKDIR /app
-
-# Install dependencies
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Copy application code
-COPY app/ /app/app/
-COPY scripts/ /app/scripts/
-COPY tests/ /app/tests/
-COPY docs/ /app/docs/
-
-# Set environment
-ENV PYTHONUNBUFFERED=1
-ENV PYTHONDONTWRITEBYTECODE=1
-
-# Default command
-CMD ["python", "-m", "app.factory"]
+WORKDIR /srv
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 MODEL_DIR=/srv/model
+COPY scripts/fetch_model.py /srv/scripts/
+RUN python scripts/fetch_model.py
+COPY pyproject.toml alembic.ini ./
+RUN pip install --no-cache-dir .
+COPY app/ app/
+COPY migrations/ migrations/
+USER 10001:10001
+CMD ["uvicorn","app.main:app","--host","0.0.0.0","--port","8000","--no-access-log"]
