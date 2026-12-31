@@ -1,29 +1,7 @@
-"""Initialize the database with required extensions."""
+"""Apply migrations, including the vector extension, using DATABASE_URL."""
 
-import subprocess
-import sys
-
-
-def main() -> None:
-    """Run database initialization steps."""
-    # Create pgvector extension
-    result = subprocess.run(
-        ["psql", "-c", "CREATE EXTENSION IF NOT EXISTS pgvector;"],
-        capture_output=True,
-        text=True,
-    )
-    print(result.stdout)
-    print(result.stderr)
-    
-    # Apply alembic migrations
-    result = subprocess.run(
-        ["alembic", "upgrade", "head"],
-        capture_output=True,
-        text=True,
-    )
-    print(result.stdout)
-    print(result.stderr)
-
+from alembic import command
+from alembic.config import Config
 
 if __name__ == "__main__":
-    main()
+    command.upgrade(Config("alembic.ini"), "head")

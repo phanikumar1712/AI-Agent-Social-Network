@@ -1,6 +1,14 @@
 """Demo agent fixture vectors for integration tests."""
 
-from tests.fixtures.agents import AGENTS
+import json
+from pathlib import Path
+
+AGENTS = {
+    a["agent_id"]: a
+    for a in json.loads(
+        (Path(__file__).parents[1] / "fixtures" / "agents.json").read_text()
+    )
+}
 
 
 # Pre-loaded agent fixtures for test reuse

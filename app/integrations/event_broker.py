@@ -1,4 +1,5 @@
 from __future__ import annotations
+from app.schemas.events import InternalEvent
 
 from typing import Protocol, Optional, Dict, Any
 

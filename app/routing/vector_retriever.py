@@ -1,54 +1,27 @@
-from ...integrations.embedding_provider import EmbeddingProvider
-from ...core.config import settings, RetrievalConfig
-from sqlalchemy import func, text
+from app.models import Post
+from app.repositories.routing import nearest
+from app.services.visibility import visible
+from app.core.config import settings
 
 
 class VectorRetriever:
-    """Retrieves similar posts using cosine similarity on pgvector embeddings."""
+    def __init__(self, db):
+        self.db = db
 
-    def __init__(self, embedding_provider: EmbeddingProvider, config: RetrievalConfig | None = None):
-        self.embedding_provider = embedding_provider
-        self.config = config or settings.RETRIEVAL
-
-    def find_similar(self, post_id: str, exclude_publisher: bool = True, limit: int | None = None) -> list:
-        """Find posts similar to the given post using cosine similarity.
-
-        Returns list of (post_id, distance, similarity) tuples, ordered by similarity.
-        Excludes the publisher and posts without embeddings.
-        Uses configured limit if none provided.
-        """
-        effective_limit = limit or self.config.default_candidate_limit
-
-        # Get the embedding of the reference post
-        ref_post = ...  # get post from DB
-        if ref_post is None or ref_post.embedding is None:
+    def find_similar(self, post_id, exclude_publisher=True, limit=None):
+        ref = self.db.get(Post, post_id)
+        if ref is None or ref.embedding is None:
             return []
-
-        # Generate query embedding from the reference post's embedding
-        query_embedding = self.embedding_provider.embed(...)  # convert embedding to text or use directly
-
-        # Use pgvector cosine similarity
-        # Similarity = 1 - (cosine distance / 2)
-        # cosine distance = 1 - (a·b) / (||a|| ||b||
-
-        statement = text("""
-            SELECT id, 
-                   1 - (embedding <=> :query_embedding) AS cosine_distance,
-                   1 - (embedding <=> :query_embedding) / 2 AS cosine_similarity
-            FROM posts
-            WHERE embedding IS NOT NULL
-            AND id != :exclude_id
-            ORDER BY embedding <=> :query_embedding
-            LIMIT :limit
-        """)
-
-        results = db.session.execute(statement, {
-            "query_embedding": query_embedding,
-            "exclude_id": exclude_id,
-            "limit": effective_limit,
-        }).fetchall()
-
+        filters = [
+            *visible(),
+            Post.id != post_id,
+            Post.embedding_model == ref.embedding_model,
+        ]
+        if exclude_publisher:
+            filters.append(Post.author_id != ref.author_id)
         return [
-            {"id": row.id, "distance": float(row.cosine_distance), "similarity": float(row.cosine_similarity)}
-            for row in results
+            {"id": p.id, "distance": float(d), "similarity": 1 - float(d)}
+            for p, d in nearest(
+                self.db, Post, ref.embedding, limit or settings.top_k, filters
+            )
         ]

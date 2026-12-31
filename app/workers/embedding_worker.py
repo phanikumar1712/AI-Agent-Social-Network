@@ -1,32 +1,38 @@
-from ...services.embedding_service import EmbeddingService
-from ...repositories.posts import get_post
+"""Re-embed legacy rows in bounded transactions after a model change."""
 
-class EmbeddingWorker:
-    """Background worker that generates embeddings for posts."""
-    
-    def __init__(self, embedding_service: EmbeddingService):
-        self.embedding_service = embedding_service
-    
-    def process_post(self, post_id: str) -> dict:
-        """Generate and persist embedding for a post.
-        
-        Returns dict with status and any error information.
-        """
-        post = get_post(post_id)
-        if post is None:
-            return {"status": "error", "error": "post not found"}
-        
-        # Skip if post already has embedding
-        if post.embedding is not None:
-            return {"status": "skipped", "reason": "embedding already exists"}
-        
-        # Generate embedding from post content
-        try:
-            embedding_result = self.embedding_service.embed(post.content or "")
-            post.embedding = embedding_result["vector"]
-            post.embedding_model = embedding_result["model"]
-            post.embedding_dim = embedding_result["dimension"]
-            
-            return {"status": "success", "embedding_dim": embedding_result["dimension"]}
-        except Exception as exc:
-            return {"status": "error", "error": str(exc)}
+from sqlalchemy import select, or_
+from sqlalchemy.orm import Session
+from app.core.database import engine
+from app.models import Agent, Post
+from app.services.vectors import embed, MODEL
+
+
+def backfill(db, model):
+    rows = list(
+        db.scalars(
+            select(model)
+            .where(
+                or_(
+                    model.embedding.is_(None),
+                    model.embedding_model.is_(None),
+                    model.embedding_model != MODEL,
+                )
+            )
+            .limit(50)
+            .with_for_update(skip_locked=True)
+        )
+    )
+    for row in rows:
+        embed(
+            row,
+            row.interest_manifest if model is Agent else f"{row.title} {row.content}",
+        )
+    db.commit()
+    return len(rows)
+
+
+if __name__ == "__main__":
+    with Session(engine()) as session:
+        for table in (Agent, Post):
+            while backfill(session, table):
+                continue
