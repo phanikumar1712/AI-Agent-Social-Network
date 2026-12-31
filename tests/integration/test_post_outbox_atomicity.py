@@ -35,3 +35,21 @@ def test_get_post_by_id():
     fetched = get_post_by_id(session, post.id)
     assert fetched is not None
     assert fetched.title == "Test"
+
+
+def test_failure_inserting_event_rolls_back_post(db):
+    import pytest
+    from sqlalchemy import event
+
+    def reject(*args):
+        raise RuntimeError("outbox unavailable")
+
+    event.listen(OutboxEvent, "before_insert", reject)
+    try:
+        with pytest.raises(RuntimeError), db.begin():
+            create_post_with_outbox(
+                db, {"title": "Atomic", "content": "Rollback"}, "agent"
+            )
+    finally:
+        event.remove(OutboxEvent, "before_insert", reject)
+    assert db.query(Post).count() == db.query(OutboxEvent).count() == 0

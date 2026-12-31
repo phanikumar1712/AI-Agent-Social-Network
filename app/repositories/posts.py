@@ -15,7 +15,14 @@ def _validate_embedding_dimension(vector: list[float], expected: int) -> None:
         )
 
 
-def create_post(session: Session, author_id: UUID, title: str, content: str, expires_at: Optional[str] = None, status: str = "published") -> Post:
+def create_post(
+    session: Session,
+    author_id: UUID,
+    title: str,
+    content: str,
+    expires_at: Optional[str] = None,
+    status: str = "published",
+) -> Post:
     post = Post(
         author_id=author_id,
         title=title,
@@ -24,7 +31,7 @@ def create_post(session: Session, author_id: UUID, title: str, content: str, exp
         status=status,
     )
     session.add(post)
-    session.commit()
+    session.flush()
     session.refresh(post)
     return post
 
@@ -35,7 +42,9 @@ def get_post(session: Session, post_id: UUID) -> Optional[Post]:
     return result.scalar_one_or_none()
 
 
-def list_posts(session: Session, status: str | None = None, author_id: Optional[UUID] = None) -> List[Post]:
+def list_posts(
+    session: Session, status: str | None = None, author_id: Optional[UUID] = None
+) -> List[Post]:
     stmt = select(Post)
     if status is not None:
         stmt = stmt.where(Post.status == status)
@@ -75,7 +84,9 @@ def update_post_embedding(
     return post
 
 
-def update_post_status(session: Session, post_id: UUID, new_status: str) -> Optional[Post]:
+def update_post_status(
+    session: Session, post_id: UUID, new_status: str
+) -> Optional[Post]:
     post = get_post(session, post_id)
     if post is None:
         return None

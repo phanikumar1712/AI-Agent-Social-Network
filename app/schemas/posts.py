@@ -9,8 +9,10 @@ class PostCreate(BaseModel):
     """Post creation model."""
 
     title: str = Field(..., max_length=255)
-    content: str = Field(..., max_length=10000)
-    expires_at: Optional[str] = Field(None, max_length=100)
+    content: str = Field(..., min_length=1, max_length=10000)
+    expires_at: datetime | None = None
+    author_id: str | None = None
+    model_config = {"extra": "forbid", "str_strip_whitespace": True}
     status: str = Field("draft", max_length=50)
 
     @field_validator("title")

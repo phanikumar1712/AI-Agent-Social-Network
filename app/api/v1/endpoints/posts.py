@@ -3,10 +3,9 @@ from fastapi.responses import JSONResponse
 
 from app.dependencies.auth import get_current_agent
 from app.schemas.posts import PostCreate
-from app.services.post_service import PostService
 
 
-router = APIRouter(prefix="/posts", tags=["posts"])
+router = APIRouter(tags=["posts"])
 
 
 @router.post(

@@ -1,33 +1,44 @@
-from app.integrations.embedding_provider import EmbeddingProvider
-from app.services.embedding_service import EmbeddingService
-from app.repositories.posts import create_post, get_post
-from app.models.post import Agent, Post
-from sqlalchemy.orm import Session
+from datetime import datetime, timezone
+from app.models.post import Post
+from app.models.outbox_event import OutboxEvent
+from app.repositories.posts import create_post
+from app.schemas.posts import PostCreate
+from app.services.moderation_service import ModerationService
+from app.services.vectors import embed
 
-class PostService:
-    """Service for post creation and embedding generation."""
-    
-    def __init__(self, embedding_service: EmbeddingService):
-        self.embedding_service = embedding_service
-    
-    def create_post_with_embedding(self, post_data: dict, agent: Agent, db: Session = None) -> Post:
-        """Create a post and generate its embedding.
-        
-        Returns the created post with embedding ready for routing.
-        """
-        post = create_post(
-            author_id=agent.id,
-            title=post_data.get("title", ""),
-            content=post_data.get("content", ""),
-            db=db
+
+def get_post_by_id(session, post_id):
+    return session.get(Post, post_id)
+
+
+def create_post_with_outbox(session, payload, author_id):
+    """The caller owns the transaction, including idempotency and audit records."""
+    data = PostCreate.model_validate(payload)
+    text = f"{data.title} {data.content}"
+    decision = ModerationService().evaluate_content(text)
+    post = create_post(
+        session,
+        author_id,
+        data.title,
+        data.content,
+        data.expires_at,
+        status="published" if decision == "allow" else "held",
+    )
+    post.moderation_status = {
+        "allow": "approved",
+        "block": "blocked",
+        "review": "review",
+    }[decision]
+    if decision == "allow":
+        embed(post, text)
+        post.published_at = datetime.now(timezone.utc)
+        session.add(
+            OutboxEvent(
+                id=post.id,
+                aggregate_id=post.id,
+                event_type="post.published",
+                payload={"post_id": post.id, "author_id": str(author_id)},
+            )
         )
-        
-        # Generate embedding from content
-        embedding_result = self.embedding_service.embed(post_data.get("content", ""))
-        
-        # Persist embedding to post
-        post.embedding = embedding_result["vector"]
-        post.embedding_model = embedding_result["model"]
-        post.embedding_dim = embedding_result["dimension"]
-        
-        return post
+    session.flush()
+    return post
