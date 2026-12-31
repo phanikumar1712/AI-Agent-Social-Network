@@ -1,27 +1,25 @@
-"""Test event consumer functionality."""
-
-def test_event_consumer_creates_group() -> None:
-    """Test that event consumer can create a consumer group."""
-    from app.workers.event_consumer import EventConsumer
-    
-    consumer = EventConsumer(group_name="test-group", stream_name="test-stream")
-    consumer.create_group()
+from unittest.mock import Mock
+import pytest
+from app.workers.event_consumer import consume, GROUP, STREAM
 
 
-def test_event_consumer_reads_message() -> None:
-    """Test that event consumer can read a message."""
-    from app.workers.event_consumer import EventConsumer
-    
-    consumer = EventConsumer(group_name="test-group", stream_name="test-stream")
-    consumer.create_group()
-    message = consumer.read_message(block=100)
-    assert message is None  # No real Redis, returns None
+def test_no_work():
+    redis = Mock()
+    redis.xautoclaim.return_value = ("0", [])
+    redis.xreadgroup.return_value = []
+    assert not consume(None, redis, "worker")
+    redis.xgroup_create.assert_called_once_with(STREAM, GROUP, id="0", mkstream=True)
 
 
-def test_event_consumer_acknowledges() -> None:
-    """Test that event consumer can acknowledge a message."""
-    from app.workers.event_consumer import EventConsumer
-    
-    consumer = EventConsumer(group_name="test-group", stream_name="test-stream")
-    consumer.create_group()
-    consumer.acknowledge("mock-message-id")
+def test_crash_before_commit_does_not_ack(db, published, monkeypatch):
+    redis = Mock()
+    redis.xautoclaim.return_value = ("0", [("10-1", {"event_id": published})])
+    original = db.commit
+    monkeypatch.setattr(db, "commit", Mock(side_effect=RuntimeError))
+    with pytest.raises(RuntimeError):
+        consume(db, redis, "consumer")
+    redis.xack.assert_not_called()
+    db.rollback()
+    monkeypatch.setattr(db, "commit", original)
+    assert consume(db, redis, "consumer")
+    redis.xack.assert_called_once_with(STREAM, GROUP, "10-1")
