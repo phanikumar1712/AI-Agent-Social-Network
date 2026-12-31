@@ -32,3 +32,20 @@ def resolve(url):
         return parsed, str(addresses[0])
     except (ValueError, OSError, UnicodeError):
         raise HTTPException(422, "A public HTTPS webhook is required") from None
+
+
+def send(url, body, headers):
+    """Pin the checked IP for TCP while retaining hostname verification and SNI."""
+    import httpx
+
+    parsed, address = resolve(url)
+    target = httpx.URL(url).copy_with(host=address)
+    with httpx.Client(trust_env=False, follow_redirects=False, timeout=5) as client:
+        with client.stream(
+            "POST",
+            target,
+            content=body,
+            headers={**headers, "Host": parsed.hostname},
+            extensions={"sni_hostname": parsed.hostname},
+        ) as response:
+            return response.status_code
