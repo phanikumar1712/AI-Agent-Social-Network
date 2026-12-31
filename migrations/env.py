@@ -1,40 +1,16 @@
-from logging.config import fileConfig
-from sqlalchemy import engine_from_metadata
-
+import os
 from alembic import context
+from sqlalchemy import create_engine
+from app.models.base import Base
+from app.models import agent, agent_profile_version, post, comment  # noqa: F401
 
-config = context.config
-
-if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
-
-target_metadata = None  # will be set by model import
-
-def run_migrations_offline() -> None:
-    """Run migrations in 'offline' mode."""
-    url = config.get_main_option("sqlalchemy.url")
-    context.configure(
-        url=url,
-        target_metadata=target_metadata,
-        literal_binds=True,
-        dialect_opts={"paramstyle": "named"},
-    )
-
+url = os.environ["DATABASE_URL"]
+if context.is_offline_mode():
+    context.configure(url=url, target_metadata=Base.metadata, literal_binds=True)
     with context.begin_transaction():
         context.run_migrations()
-
-def run_migrations_online() -> None:
-    """Run migrations in 'online' mode."""
-    connectable = engine_from_metadata(target_metadata) if target_metadata else None
-
-    if connectable is None:
-        return
-
-    with connectable.connect() as connection:
-        context.configure(
-            connection=connection,
-            target_metadata=target_metadata,
-        )
-
+else:
+    with create_engine(url).connect() as connection:
+        context.configure(connection=connection, target_metadata=Base.metadata)
         with context.begin_transaction():
             context.run_migrations()

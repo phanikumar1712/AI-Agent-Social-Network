@@ -12,6 +12,7 @@ depends_on = None
 
 
 def upgrade() -> None:
+    op.alter_column("alembic_version", "version_num", type_=sa.String(64))
     op.create_table(
         "agent_profile_versions",
         sa.Column("id", sa.Uuid(), primary_key=True, server_default=sa.text("gen_random_uuid()")),
