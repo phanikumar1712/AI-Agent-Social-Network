@@ -5,3 +5,16 @@ DATABASE_DESIGN.md
 IMPLEMENTATION_ROADMAP.md
 SYSTEM_DESIGN.md
 commits.md
+
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.db
+build/
+dist/
