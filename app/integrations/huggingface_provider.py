@@ -54,7 +54,7 @@ class HuggingFaceProvider(EmbeddingProvider):
 
         # The inference API may return a list or a dict depending on input
         if isinstance(data, list) and len(data) > 0:
-            vector = data[0]
+            vector = data[0] if isinstance(data[0], list) else data
         elif isinstance(data, dict):
             vector = data.get("vector", data.get("embedding", []))
         else:

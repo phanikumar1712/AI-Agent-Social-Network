@@ -25,10 +25,15 @@ def test_hf_provider_embed_batch():
     assert dim == 384
 
 
-def test_hf_provider_transient_error_classification():
-    """Transient 5xx errors raise TransientError."""
-    # The provider will fail on a real call; we just verify the class exists
-    # and can be caught.  No real HTTP call is made in this unit-test context.
-    from app.integrations.huggingface_provider import TransientError
-    assert TransientError is not None
+@pytest.fixture(autouse=True)
+def fake_transport(monkeypatch):
+    import httpx
+    monkeypatch.setattr(httpx, "post", lambda url, **kw: httpx.Response(
+        200, json=[0.1] * 384, request=httpx.Request("POST", url)))
 
+
+def test_hf_provider_transient_error_classification(monkeypatch):
+    import httpx
+    monkeypatch.setattr(httpx, "post", lambda *a, **kw: httpx.Response(503))
+    with pytest.raises(TransientError):
+        HuggingFaceProvider().embed("temporary failure")
