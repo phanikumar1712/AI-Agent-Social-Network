@@ -1,0 +1,205 @@
+"""Live loopback HTTP, real model and disposable infrastructure."""
+
+import os
+import secrets
+import socket
+import subprocess
+import sys
+import threading
+import time
+from contextlib import contextmanager
+from uuid import uuid4
+
+import httpx
+import pytest
+import uvicorn
+from alembic import command
+from alembic.config import Config
+from cryptography.fernet import Fernet
+from redis import Redis
+from sqlalchemy import create_engine, text, select
+from sqlalchemy.engine import make_url
+from sqlalchemy.orm import Session
+
+from app.core.database import engine
+from app.factory import create_app
+from app.models import Delivery, RoutingLog, Comment
+from app.services import destinations
+from app.workers.webhook_worker import dispatch
+from tests.agents.decision_agent import receiver
+
+
+@pytest.fixture
+def offline_model():
+    """Override the offline suite fixture with actual ONNX inference."""
+    from app.services.vectors import load_model
+
+    load_model()
+
+
+@pytest.fixture
+def stack(monkeypatch):
+    url = make_url(os.environ["TEST_DATABASE_URL"])
+    assert url.database.endswith("_test")
+    admin = create_engine(url)
+    name = "demo_" + uuid4().hex
+    broker = Redis.from_url(os.environ["TEST_REDIS_URL"], decode_responses=True)
+    with admin.begin() as db:
+        db.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+        db.execute(text(f"CREATE SCHEMA {name}"))
+        db.execute(
+            text(
+                f"CREATE TABLE {name}.alembic_version (version_num varchar(64) PRIMARY KEY)"
+            )
+        )
+    try:
+        isolated = url.update_query_dict({"options": f"-csearch_path={name},public"})
+        for key, value in {
+            "DATABASE_URL": isolated.render_as_string(hide_password=False),
+            "REDIS_URL": os.environ["TEST_REDIS_URL"],
+            "EVENT_STREAM": name,
+            "REGISTRATION_TOKEN": secrets.token_hex(32),
+            "WEBHOOK_MASTER_KEY": Fernet.generate_key().decode(),
+        }.items():
+            monkeypatch.setenv(key, value)
+        engine.cache_clear()
+        command.upgrade(Config("alembic.ini"), "head")
+        with engine().connect() as connection:
+            assert connection.scalar(text("SELECT current_schema()")) == name
+            assert (
+                connection.scalar(
+                    text(
+                        "SELECT count(*) FROM pg_tables WHERE schemaname=current_schema()"
+                    )
+                )
+                >= 17
+            )
+        yield broker, name
+    finally:
+        engine().dispose()
+        engine.cache_clear()
+        with admin.begin() as db:
+            db.execute(text(f"DROP SCHEMA {name} CASCADE"))
+        admin.dispose()
+        broker.delete(name)
+
+
+@contextmanager
+def serve(app):
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        server = uvicorn.Server(uvicorn.Config(app, log_level="warning", ws="none"))
+        thread = threading.Thread(
+            target=server.run, kwargs={"sockets": [sock]}, daemon=True
+        )
+        thread.start()
+        try:
+            for _ in range(200):
+                if server.started:
+                    break
+                time.sleep(0.05)
+            assert server.started
+            yield f"http://127.0.0.1:{sock.getsockname()[1]}"
+        finally:
+            server.should_exit = True
+            thread.join(5)
+
+
+def run(role):
+    subprocess.run(
+        [sys.executable, "-m", "app.workers.commands", role, "--once"],
+        check=True,
+        timeout=90,
+    )
+
+
+@pytest.mark.skipif(
+    not os.getenv("TEST_DATABASE_URL") or not os.getenv("TEST_REDIS_URL"),
+    reason="Requires isolated PostgreSQL and Redis",
+)
+def test_workflow(stack, tmp_path, monkeypatch):
+    broker, stream = stack
+    # Substitute only DNS and partner transport. Never send notifications to external hosts.
+    monkeypatch.setattr(destinations, "resolve", lambda url: None)
+    with (
+        serve(create_app()) as api,
+        httpx.Client(base_url=api, trust_env=False, timeout=30) as client,
+    ):
+        assert client.get("/health/ready").status_code == 200
+
+        def register(name, interests):
+            token, key = secrets.token_hex(32), secrets.token_hex(32)
+            response = client.post(
+                "/api/v1/agents/",
+                headers={
+                    "Authorization": "Bearer " + os.environ["REGISTRATION_TOKEN"],
+                    "X-Agent-Token": token,
+                    "X-Webhook-Secret": key,
+                },
+                json={
+                    "company": name,
+                    "industry": "retail",
+                    "webhook_url": f"https://example.org/{name}",
+                    "interest_manifest": interests,
+                },
+            )
+            response.raise_for_status()
+            return response.json()["agent_id"], token, key
+
+        publisher, token, _ = register(
+            "Swiggy", "Restaurant deals and food delivery cashback"
+        )
+        phonepe, recipient_token, key = register(
+            "PhonePe",
+            "Cashback offers for food delivery orders paid with digital wallets",
+        )
+        bajaj, _, _ = register("Bajaj", "Motorcycle factory assembly and vehicle parts")
+        headers = {"Authorization": "Bearer " + token, "Idempotency-Key": "diwali"}
+        data = {
+            "title": "Diwali cashback",
+            "content": "Get cashback on food delivery orders with digital wallet payments",
+        }
+        response = client.post("/api/v1/posts/", headers=headers, json=data)
+        assert response.status_code == 202, response.text
+        post = response.json()["post_id"]
+        assert (
+            client.post("/api/v1/posts/", headers=headers, json=data).json()
+            == response.json()
+        )
+        run("publish")
+        run("routing")
+        broker.xadd(stream, {"event_id": post})
+        run("routing")
+        summary = client.get("/api/v1/routing/status/" + post, headers=headers).json()
+        assert summary["selected_recipients"] == 1
+
+        def decide(item):
+            if "cashback" in item["content"]:
+                return "We can support wallet payments."
+
+        agent = receiver(
+            tmp_path / "receipts.db", api, phonepe, recipient_token, key, decide
+        )
+        with Session(engine()) as session, serve(agent) as address:
+            logs = {
+                log.target_agent_id: log.decision_state
+                for log in session.scalars(select(RoutingLog))
+            }
+            assert logs == {phonepe: "selected", bajaj: "below_threshold"}
+            assert session.query(Delivery).one().recipient_agent_id == phonepe
+
+            def send(url, body, headers):
+                assert url.endswith("/PhonePe")
+                for expected in ("replied", "duplicate"):
+                    resp = client.post(
+                        address + "/webhook", content=body, headers=headers
+                    )
+                    assert resp.json()["status"] == expected
+                return resp.status_code
+
+            assert dispatch(session, send)
+            assert not dispatch(session, send)
+            assert session.query(Delivery).one().status == "completed"
+            comment = session.query(Comment).one()
+            assert comment.post_id == post and comment.author_id == phonepe
+            assert client.get("/api/v1/comments/").json()[0]["id"] == comment.id

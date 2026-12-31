@@ -1,8 +1,9 @@
+import os
 from datetime import datetime, timezone, timedelta
 from redis.exceptions import RedisError
 from app.repositories.outbox import claim
 
-STREAM = "aisn:published"
+STREAM = os.getenv("EVENT_STREAM", "aisn:published")
 
 
 def publish(db, redis):
