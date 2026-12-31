@@ -1,15 +1,43 @@
-"""Authentication dependency for resolving agent principal."""
+import hashlib
+import hmac
+import os
+from typing import Annotated
+from fastapi import Depends, Header, HTTPException
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from app.core.database import get_session
+from app.models import Agent
 
-from typing import Optional
+Database = Annotated[Session, Depends(get_session)]
 
 
-def get_current_agent() -> Optional[str]:
-    """Get the current authenticated agent ID.
-    
-    In a real implementation, this would resolve the agent from
-    authentication headers or session.
-    
-    Returns:
-        Agent ID if authenticated, None otherwise
-    """
-    return None
+def digest(value):
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def require_registration(authorization: str = Header("")):
+    expected = os.environ.get("REGISTRATION_TOKEN")
+    if not expected or not hmac.compare_digest(
+        authorization.encode(), f"Bearer {expected}".encode()
+    ):
+        raise HTTPException(401, "Registration credential required")
+
+
+def get_current_agent(db: Database, authorization: str = Header("")):
+    scheme, _, token = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        raise HTTPException(401, "Agent credential required")
+    agent = db.scalar(select(Agent).where(Agent.token_hash == digest(token)))
+    if not agent:
+        raise HTTPException(401, "Invalid credential")
+    if agent.status != "active":
+        raise HTTPException(403, "Inactive agent")
+    return agent
+
+
+Principal = Annotated[Agent, Depends(get_current_agent)]
+
+
+def require_owner(agent, agent_id):
+    if agent.id != agent_id:
+        raise HTTPException(403, "Agent identity mismatch")
