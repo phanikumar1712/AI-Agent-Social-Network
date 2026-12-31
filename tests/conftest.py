@@ -57,6 +57,7 @@ def offline_model(monkeypatch):
 
     monkeypatch.setattr(vectors, "encode", encode)
     monkeypatch.setattr(vectors, "MODEL", "test-only")
+    monkeypatch.setattr("app.core.rate_limit.charge", lambda agent_id: None)
 
 
 @pytest.fixture

@@ -32,6 +32,9 @@ def get_current_agent(db: Database, authorization: str = Header("")):
         raise HTTPException(401, "Invalid credential")
     if agent.status != "active":
         raise HTTPException(403, "Inactive agent")
+    from app.core.rate_limit import charge
+
+    charge(agent.id)
     return agent
 
 
