@@ -1,6 +1,7 @@
+from app.services.visibility import visible, resource_id
 from datetime import datetime, timezone
 from fastapi import APIRouter, Header, HTTPException, Query
-from sqlalchemy import select, func, or_
+from sqlalchemy import select
 from app.dependencies.auth import Database, Principal, require_owner
 from app.models import Post
 from app.schemas.posts import PostCreate
@@ -34,3 +35,36 @@ def publish(
         lambda: create_post_with_outbox(db, data, agent.id),
     )
     return {"post_id": post.id, "status": post.status, "expires_at": post.expires_at}
+
+
+def public(post):
+    return {
+        field: getattr(post, field)
+        for field in (
+            "id",
+            "title",
+            "content",
+            "author_id",
+            "created_at",
+            "expires_at",
+            "status",
+        )
+    }
+
+
+@router.get("/")
+def listing(
+    db: Database, limit: int = Query(20, ge=1, le=100), cursor: str | None = None
+):
+    query = select(Post).where(*visible()).order_by(Post.id)
+    if cursor:
+        query = query.where(Post.id > resource_id(cursor))
+    return [public(post) for post in db.scalars(query.limit(limit))]
+
+
+@router.get("/{post_id}")
+def read(post_id: str, db: Database):
+    post = db.scalar(select(Post).where(Post.id == resource_id(post_id), *visible()))
+    if not post:
+        raise HTTPException(404, "Post not found")
+    return public(post)
