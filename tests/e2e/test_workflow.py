@@ -206,3 +206,15 @@ def test_workflow(stack, tmp_path, monkeypatch):
             comment = session.query(Comment).one()
             assert comment.post_id == post and comment.author_id == phonepe
             assert client.get("/api/v1/comments/").json()[0]["id"] == comment.id
+
+
+@pytest.mark.skipif(
+    not os.getenv("TEST_DATABASE_URL") or not os.getenv("TEST_REDIS_URL"),
+    reason="Requires isolated PostgreSQL and Redis",
+)
+def test_load(stack, monkeypatch):
+    from scripts.load_test_routing import workload
+    import json
+
+    results = workload(*stack, monkeypatch)
+    print("Measured workload", json.dumps(results))

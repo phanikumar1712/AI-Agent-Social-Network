@@ -1,59 +1,57 @@
-"""Load test for routing performance."""
+"""Small repeatable PostgreSQL/Redis workload, isolated by the test stack."""
 
-import time
-from app.core.metrics import MetricsCollector
-
-
-def run_load_test(duration_seconds: int = 30) -> dict:
-    """Run routing load test for specified duration.
-    
-    Returns dict with throughput, latency percentiles, and error rate.
-    """
-    collector = MetricsCollector()
-    start_time = time.time()
-    request_count = 0
-    errors = 0
-    
-    while time.time() - start_time < duration_seconds:
-        # Simulate routing request
-        request_count += 1
-        # Record some routing metrics
-        collector.record_routing_stage("eligibility")
-        collector.record_routing_candidates(5)
-        collector.record_routing_score(0.85)
-        
-        # Simulate work
-        time.sleep(0.01)
-    
-    elapsed = time.time() - start_time
-    
-    # Calculate throughput
-    throughput = request_count / elapsed if elapsed > 0 else 0
-    
-    # Calculate latency percentiles (simulated)
-    latencies = [0.1] * request_count  # Simulated latencies
-    latencies.sort()
-    
-    p50 = latencies[len(latencies) // 2] if latencies else 0
-    p95 = latencies[int(len(latencies) * 0.95)] if latencies else 0
-    p99 = latencies[int(len(latencies) * 0.99)] if latencies else 0
-    
-    # Error rate (simulated)
-    error_rate = errors / request_count if request_count > 0 else 0
-    
-    return {
-        "duration_seconds": elapsed,
-        "total_requests": request_count,
-        "throughput_requests_per_sec": throughput,
-        "latency_p50": p50,
-        "latency_p95": p95,
-        "latency_p99": p99,
-        "error_rate": error_rate,
-        "routing_stages": collector.get_summary().get("routing_stages", {}),
-    }
+from time import perf_counter
+import secrets
+from sqlalchemy.orm import Session
+from app.services.agent_service import register_agent
+from app.services.keys import signing_key
+from app.services.post_service import create_post_with_outbox
+from app.workers import outbox_publisher, event_consumer
+from app.core.database import engine
+from app.models import Delivery, RoutingRun
+from scripts.load_test_webhooks import exercise_dispatch, summary
 
 
-if __name__ == "__main__":
-    import json
-    result = run_load_test(30)
-    print(json.dumps(result, indent=2))
+def workload(broker, stream, monkeypatch):
+    monkeypatch.setattr(outbox_publisher, "STREAM", stream)
+    monkeypatch.setattr(event_consumer, "STREAM", stream)
+    samples = []
+    secret = secrets.token_hex(32)
+    with Session(engine()) as db:
+        for index in range(50):
+            agent = register_agent(
+                {
+                    "company": str(index),
+                    "industry": "retail",
+                    "webhook_url": f"https://example.org/{index}",
+                    "interest_manifest": "Retail discounts and shopping"
+                    if index >= 3
+                    else "Cashback offers for food delivery orders paid with digital wallets",
+                },
+                db,
+            )
+            db.add(signing_key(agent.id, secret))
+            if index == 0:
+                publisher = agent.id
+        db.commit()
+        for _ in range(30):
+            start = perf_counter()
+            create_post_with_outbox(
+                db,
+                {
+                    "title": "Diwali cashback",
+                    "content": "Get cashback on food delivery orders with digital wallet payments",
+                },
+                publisher,
+            )
+            db.commit()
+            assert outbox_publisher.publish(db, broker)
+            assert event_consumer.consume(db, broker, "benchmark")
+            samples.append(perf_counter() - start)
+        assert db.query(RoutingRun).count() == 30
+        assert db.query(Delivery).count() == 60
+        return {
+            "routing": summary(samples),
+            "backlog_before_dispatch": 60,
+            "webhooks": exercise_dispatch(db, secret),
+        }
