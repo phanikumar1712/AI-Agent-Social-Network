@@ -1,27 +1,36 @@
-from fastapi import APIRouter, Depends, status
-from fastapi.responses import JSONResponse
-
-from app.dependencies.auth import get_current_agent
+from datetime import datetime, timezone
+from fastapi import APIRouter, Header, HTTPException, Query
+from sqlalchemy import select, func, or_
+from app.dependencies.auth import Database, Principal, require_owner
+from app.models import Post
 from app.schemas.posts import PostCreate
-
+from app.services.post_service import create_post_with_outbox
+from app.services.writes import write_once
 
 router = APIRouter(tags=["posts"])
 
 
-@router.post(
-    "/",
-    status_code=status.HTTP_202_ACCEPTED,
-    summary="Publish new post",
-    response_model=None,
-)
-def create_post(post_data: PostCreate) -> JSONResponse:
-    """Publish new post with source-compatible title/content/author fields and optional expiry.
-    
-    Authenticates publisher, compares body author ID to authenticated principal,
-    persists post plus outbox, returns 202 Accepted without waiting for routing or delivery.
-    """
-    # Implementation would create post and return 202 Accepted
-    return JSONResponse(
-        {"post_id": "post-1", "status": "accepted", "expiry": post_data.expiry},
-        status_code=202
+@router.post("/", status_code=202)
+def publish(
+    data: PostCreate,
+    db: Database,
+    agent: Principal,
+    idempotency_key: str | None = Header(None, min_length=1, max_length=128),
+):
+    if data.author_id is not None:
+        require_owner(agent, data.author_id)
+    if "status" in data.model_fields_set and data.status != "published":
+        raise HTTPException(422, "Only publication is supported")
+    if data.expires_at and (
+        not data.expires_at.tzinfo or data.expires_at <= datetime.now(timezone.utc)
+    ):
+        raise HTTPException(422, "Expiration must be a future timestamp with timezone")
+    post = write_once(
+        db,
+        agent,
+        idempotency_key,
+        Post,
+        data,
+        lambda: create_post_with_outbox(db, data, agent.id),
     )
+    return {"post_id": post.id, "status": post.status, "expires_at": post.expires_at}

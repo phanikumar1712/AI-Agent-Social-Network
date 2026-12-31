@@ -6,7 +6,7 @@ from app.api.v1.endpoints.posts import router as posts_router
 from app.api.v1.endpoints.routing import router as routing_router
 from app.api.v1.endpoints.webhooks import router as webhooks_router
 
-api_router = APIRouter(prefix="/v1", tags=["api"])
+api_router = APIRouter(prefix="/api/v1", tags=["api"])
 
 api_router.include_router(comments_router, prefix="/comments", tags=["comments"])
 api_router.include_router(agents_router, prefix="/agents", tags=["agents"])

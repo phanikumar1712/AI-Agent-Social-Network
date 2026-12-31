@@ -1,30 +1,33 @@
-"""Contract test for post creation API endpoint."""
-
-def test_post_creation_returns_202_accepted() -> None:
-    """Test that post creation returns 202 Accepted."""
-    import pytest
-    pytest.skip("Pending executable coverage in the MVP plan")
+from app.models import OutboxEvent, Post
 
 
-def test_post_creation_mismatched_author_rejected() -> None:
-    """Test that post with mismatched author ID is rejected."""
-    import pytest
-    pytest.skip("Pending executable coverage in the MVP plan")
+def test_persist_and_replay(client, owner, db):
+    agent, headers = owner
+    headers["Idempotency-Key"] = "payment"
+    path = "/api/v1/posts/"
+    data = {"title": "Offer", "content": "Cashback"}
+    first = client.post(path, json=data, headers=headers)
+    assert first.status_code == 202
+    assert client.post(path, json=data, headers=headers).json() == first.json()
+    assert db.get(Post, first.json()["post_id"]).author_id == agent["agent_id"]
+    assert db.query(OutboxEvent).one().event_type == "post.published"
+    assert (
+        client.post(path, json=dict(data, title="changed"), headers=headers).status_code
+        == 409
+    )
 
 
-def test_post_creation_inactive_agent_rejected() -> None:
-    """Test that post by inactive agent is rejected."""
-    import pytest
-    pytest.skip("Pending executable coverage in the MVP plan")
-
-
-def test_post_creation_invalid_body_rejected() -> None:
-    """Test that post with invalid body is rejected."""
-    import pytest
-    pytest.skip("Pending executable coverage in the MVP plan")
-
-
-def test_post_creation_idempotency_body_handled() -> None:
-    """Test that changed idempotency body is handled correctly."""
-    import pytest
-    pytest.skip("Pending executable coverage in the MVP plan")
+def test_authorship(client, owner):
+    agent, headers = owner
+    data = {"title": "Offer", "content": "Cashback"}
+    path = "/api/v1/posts/"
+    assert client.post(path, json=data).status_code == 401
+    assert (
+        client.post(
+            path, json=dict(data, author_id="wrong"), headers=headers
+        ).status_code
+        == 403
+    )
+    assert client.post(path, json={}, headers=headers).status_code == 422
+    client.post("/api/v1/agents/" + agent["agent_id"] + "/deactivate", headers=headers)
+    assert client.post(path, json=data, headers=headers).status_code == 403
