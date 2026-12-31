@@ -31,3 +31,18 @@ def test_authorship(client, owner):
     assert client.post(path, json={}, headers=headers).status_code == 422
     client.post("/api/v1/agents/" + agent["agent_id"] + "/deactivate", headers=headers)
     assert client.post(path, json=data, headers=headers).status_code == 403
+
+
+def test_demo_client_retries(client, owner):
+    from scripts.demo_publish_post import publish_demo_post
+
+    agent, h = owner
+    token = h["Authorization"].split()[1]
+    args = (
+        client,
+        agent["agent_id"],
+        token,
+        {"title": "Demo", "content": "Offer"},
+        "unique",
+    )
+    assert publish_demo_post(*args)["post_id"] == publish_demo_post(*args)["post_id"]

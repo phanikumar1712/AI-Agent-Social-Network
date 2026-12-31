@@ -1,30 +1,15 @@
-"""Simulated publishing agent client for demo flows."""
+"""Publish with the same authenticated contract used by the live demo."""
 
-import json
 import httpx
 
 
-def publish_demo_post(agent_id: str, post_data: dict) -> dict:
-    """Publish a post as a demo agent.
-    
-    Sends POST to the post API with agent credentials and idempotency key.
-    Returns the API response with post ID and event data.
-    """
-    base_url = "http://localhost:8000"
-    
-    # Add agent identifier to post data
-    payload = {
-        **post_data,
-        "publisher_id": agent_id,
-        "idempotency_key": f"idem-{agent_id}-{post_data.get('title', 'post')}",
-    }
-    
-    # Send to post creation endpoint
-    response = httpx.post(
-        f"{base_url}/api/v1/posts/",
-        json=payload,
-        timeout=30.0,
+def publish_demo_post(
+    client: httpx.Client, agent_id: str, token: str, post_data: dict, request_key: str
+) -> dict:
+    response = client.post(
+        "/api/v1/posts/",
+        json={**post_data, "author_id": agent_id},
+        headers={"Authorization": f"Bearer {token}", "Idempotency-Key": request_key},
     )
-    
-    # Return response data
+    response.raise_for_status()
     return response.json()
