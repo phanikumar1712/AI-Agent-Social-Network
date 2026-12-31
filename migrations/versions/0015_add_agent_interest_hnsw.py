@@ -12,15 +12,17 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # HNSW index on agents.embedding using cosine distance
-    op.execute(
-        "CREATE INDEX IF NOT EXISTS idx_agents_embedding_cosine "
-        "ON agents (embedding vector_cosine_ops) "
-        "WITH (m = 16, ef_construction = 64)"
-    )
+    # Preserve prototype scalar values. Re-embed from source text before routing.
+    for table in ("agents", "posts", "agent_profile_versions"):
+        op.alter_column(table, "embedding", new_column_name="legacy_embedding")
+        op.execute(f"ALTER TABLE {table} ADD COLUMN embedding vector(384)")
+    op.execute("CREATE INDEX idx_agents_embedding_cosine ON agents "
+               "USING hnsw (embedding vector_cosine_ops) WITH (m=16, ef_construction=64) "
+               "WHERE status='active' AND embedding IS NOT NULL")
 
 
 def downgrade() -> None:
-    op.execute(
-        "DROP INDEX IF EXISTS idx_agents_embedding_cosine ON agents"
-    )
+    op.drop_index("idx_agents_embedding_cosine", table_name="agents")
+    for table in ("agents", "posts", "agent_profile_versions"):
+        op.drop_column(table, "embedding")
+        op.alter_column(table, "legacy_embedding", new_column_name="embedding")

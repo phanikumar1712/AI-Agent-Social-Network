@@ -1,25 +1,3 @@
-# ADR 0007: Model Providers
+# ADR 0007 – Local sentence embeddings
 
-## Status
-Pending - owners assigned
-
-## Context
-The system needs to embed post and content for semantic search and routing. The embedding provider and model dimensions need to be decided.
-
-## Decision
-Maintain as open question with owner and status:
-- Embedding provider (to be decided)
-- Embedding model/dimensions (to be decided)
-- Reranker provider (to be decided)
-
-## Consequences
-- Embedding model choice will affect search quality and cost
-- Provider switch will require embedding re-generation
-
-## Open Questions
-
-| Question | Owner | Status |
-|----------|-------|--------|
-| Embedding provider | TBD | Pending |
-| Embedding model/dimensions | TBD | Pending |
-| Reranker provider | TBD | Pending |
+Accepted for the MVP. Use all-MiniLM-L6-v2 with 384 dimensions and cosine similarity. Use the pinned quantized ONNX artifact, mean pooling and unit normalization. No external reranker is required. Keep model versions separate. Re-embed source manifests and posts after migration from scalar fields. Retain legacy values for rollback. Test doubles must use a different model identifier.
