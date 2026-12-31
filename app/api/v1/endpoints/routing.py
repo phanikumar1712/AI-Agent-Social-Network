@@ -1,25 +1,26 @@
-from fastapi import APIRouter, Depends, Path
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, HTTPException
+from sqlalchemy import select, func
+from app.dependencies.auth import Principal, Database, require_owner
+from app.services.visibility import resource_id
+from app.models import RoutingRun, RoutingLog, Post
 
-from app.dependencies.auth import get_current_agent
-from app.schemas.routing import RoutingRunSummary
+router = APIRouter(tags=["routing"])
 
 
-router = APIRouter(prefix="/routing", tags=["routing"])
-
-
-@router.get(
-    "/status/{run_id}",
-    summary="Get routing run status",
-    response_model=None,
-)
-def get_routing_status(run_id: str) -> JSONResponse:
-    """Get privileged routing status and summary for a routing run.
-    
-    Restricts detailed candidate identity/score visibility to authorized parties.
-    """
-    # Implementation would return routing run status
-    return JSONResponse(
-        {"run_id": run_id, "status": "completed", "selected_recipients": 3},
-        status_code=200
+@router.get("/status/{run_id}")
+def status(run_id: str, db: Database, agent: Principal):
+    post = db.get(Post, resource_id(run_id))
+    if not post:
+        raise HTTPException(404, "Post not found")
+    require_owner(agent, post.author_id)
+    run = db.get(RoutingRun, post.id)
+    count = db.scalar(
+        select(func.count())
+        .select_from(RoutingLog)
+        .where(RoutingLog.run_id == post.id, RoutingLog.decision_state == "selected")
     )
+    return {
+        "run_id": post.id,
+        "status": run.state if run else "pending",
+        "selected_recipients": count,
+    }

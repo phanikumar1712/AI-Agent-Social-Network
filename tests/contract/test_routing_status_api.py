@@ -1,24 +1,16 @@
-"""Contract test for routing status API endpoint."""
-
-def test_routing_status_returns_run_id() -> None:
-    """Test that routing status includes run ID."""
-    import pytest
-    pytest.skip("Pending executable coverage in the MVP plan")
+from app.routing.pipeline import route
 
 
-def test_routing_status_include_selected_recipients() -> None:
-    """Test that routing status includes selected recipient count."""
-    import pytest
-    pytest.skip("Pending executable coverage in the MVP plan")
-
-
-def test_routing_status_excludes_sensitive_data() -> None:
-    """Test that routing status excludes sensitive data by default."""
-    import pytest
-    pytest.skip("Pending executable coverage in the MVP plan")
-
-
-def test_routing_status_authorized_access() -> None:
-    """Test that authorized parties can access detailed routing information."""
-    import pytest
-    pytest.skip("Pending executable coverage in the MVP plan")
+def test_routing_status(db, published, owner, enroll, client):
+    path = "/api/v1/routing/status/" + published
+    h = owner[1]
+    assert client.get(path, headers=h).json()["status"] == "pending"
+    route(db, published)
+    db.commit()
+    assert client.get(path, headers=h).json() == {
+        "run_id": published,
+        "status": "completed",
+        "selected_recipients": 0,
+    }
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers=enroll("other")[1]).status_code == 403
