@@ -1,23 +1,3 @@
-# ADR 0005: Event Transport
+# ADR 0005 – Redis Streams
 
-## Status
-Pending - owners assigned
-
-## Context
-The system needs to decide on the event transport mechanism for internal communication between components (e.g., post.created vs post.published events).
-
-## Decision
-Maintain as open question with owner and status:
-- Event transport mechanism (Redis/Celery/RabbitMQ - unresolved)
-- Event lifecycle definitions (post.created vs post.published - unresolved)
-
-## Consequences
-- Transport mechanism decision will be made explicitly
-- No implicit assumptions about event delivery
-
-## Open Questions
-
-| Question | Owner | Status |
-|----------|-------|--------|
-| Event transport mechanism | TBD | Pending |
-| Event lifecycle definitions | TBD | Pending |
+Accepted. PostgreSQL owns publication intent. A publisher locks one due row until Redis XADD and the database update finish. A crash may create duplicate messages. Consumers lock the source row and commit uniquely identified routing results before acknowledging. Reclaim stale pending messages with XAUTOCLAIM. Redis must use persistent storage. Recovery can requeue published rows with no routing run.

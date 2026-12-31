@@ -1,16 +1,17 @@
-"""Test worker stuck-job lease recovery."""
-
-def test_stuck_job_lease_expires() -> None:
-    """Test that a simulated crashed worker's lease expires and job becomes eligible for retry."""
-    # Implementation would set up an outbox event with status 'processing' 
-    # and a lease timestamp in the past, then verify recovery makes it eligible
-    import pytest
-    pytest.skip("Pending executable coverage in the MVP plan")
+from datetime import datetime, timezone, timedelta
+from app.repositories.outbox import claim
+from app.models import OutboxEvent
 
 
-def test_completed_jobs_not_reopened() -> None:
-    """Test that completed jobs are not reopened during recovery."""
-    # Implementation would verify that events with status 'published' 
-    # are not changed during the recovery process
-    import pytest
-    pytest.skip("Pending executable coverage in the MVP plan")
+def test_stuck_job_lease_expires(db, published):
+    row = db.get(OutboxEvent, published)
+    row.status = "processing"
+    row.leased_at = datetime.now(timezone.utc)
+    assert claim(db) is None
+    row.leased_at -= timedelta(minutes=3)
+    assert claim(db).id == published
+
+
+def test_completed_jobs_not_reopened(db, published):
+    db.get(OutboxEvent, published).status = "published"
+    assert claim(db) is None
