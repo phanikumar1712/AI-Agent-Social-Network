@@ -1,24 +1,9 @@
-"""Integration test for selected delivery creation."""
+from app.models import Post, Delivery
+from app.routing.pipeline import route
 
-from app.repositories.deliveries import DeliveriesRepository
 
-
-def test_delivery_creation_basic() -> None:
-    """Test that deliveries repository creates and retrieves delivery records."""
-    repo = DeliveriesRepository()
-
-    # Create a delivery record
-    delivery = repo.create(delivery_id="del-c1", candidate_id="c1", score=0.9)
-
-    # Verify delivery record was created
-    assert delivery["delivery_id"] == "del-c1"
-    assert delivery["candidate_id"] == "c1"
-    assert delivery["score"] == 0.9
-    assert delivery["status"] == "pending"
-
-    # Retrieve the delivery record
-    retrieved = repo.get(delivery_id="del-c1")
-    assert retrieved is not None
-    assert retrieved["delivery_id"] == "del-c1"
-    assert retrieved["candidate_id"] == "c1"
-    assert retrieved["score"] == 0.9
+def test_visibility_rechecked_before_routing(db, published, enroll):
+    enroll("other")
+    db.get(Post, published).status = "archived"
+    assert route(db, published).state == "skipped"
+    assert not db.query(Delivery).count()

@@ -1,24 +1,17 @@
-"""Test routing run persistence."""
-
-def test_routing_run_creation() -> None:
-    """Test that a routing run can be created with proper metadata."""
-    from ...models.routing import RoutingRun
-    from ...repositories.routing import RoutingRepository
-    
-    repo = RoutingRepository()
-    run = RoutingRun(
-        run_id="run-1", post_id="post-1", threshold=0.75,
-        model_name="hf", candidate_count=10, selected_count=3
-    )
-    created = repo.create_run(run)
-    assert created.run_id == "run-1"
-    assert created.threshold == 0.75
+from app.models import Agent, Post, RoutingRun, RoutingLog, Delivery
+from app.routing.pipeline import route
 
 
-def test_routing_decision_persistence() -> None:
-    """Test that candidate decisions are persisted within a routing run."""
-    from ...repositories.routing import RoutingRepository
-    
-    repo = RoutingRepository()
-    repo.add_decision("run-1", "agent-1", "selected", 0.85, "high_relevance")
-    repo.add_decision("run-1", "agent-2", "below_threshold", 0.60, "low_score")
+def test_persist_and_replay(db, published, enroll):
+    yes, _ = enroll("yes")
+    no, _ = enroll("no")
+    v = db.get(Post, published).embedding
+    db.get(Agent, yes["agent_id"]).embedding = v
+    db.get(Agent, no["agent_id"]).embedding = [-x for x in v]
+    run = route(db, published)
+    db.commit()
+    assert route(db, published).id == run.id
+    assert db.query(RoutingRun).one().candidate_count == 2
+    logs = db.query(RoutingLog).order_by(RoutingLog.candidate_rank).all()
+    assert [log.decision_state for log in logs] == ["selected", "below_threshold"]
+    assert db.query(Delivery).one().recipient_agent_id == yes["agent_id"]
