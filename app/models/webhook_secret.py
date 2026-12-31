@@ -1,28 +1,20 @@
-from sqlalchemy import (
-    UUID,
-    String,
-    Boolean,
-    DateTime,
-    func,
-)
-from sqlalchemy.orm import relationship
-
-from app.models.base import Base
+import sqlalchemy as sa
+from .base import Base, identifier, new_id
 
 
 class WebhookSecret(Base):
     __tablename__ = "webhook_secrets"
-
-    id = Column(UUID(as_uuid=True), primary_key=True, server_default=func.gen_random_uuid())
-    agent_id = Column(
-        UUID(as_uuid=True),
-        ForeignKey("agents.id", ondelete="CASCADE"),
-        nullable=False,
+    id = sa.Column(identifier, primary_key=True, default=new_id)
+    agent_id = sa.Column(
+        identifier, sa.ForeignKey("agents.id", ondelete="CASCADE"), nullable=False
     )
-    key_id = Column(String(64), nullable=False)
-    secret_ciphertext = Column(String(512), nullable=False)  # encrypted blob
-    status = Column(String(50), nullable=False, server_default="active")
-    rotated_at = Column(DateTime(timezone=True), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-
-    agent = relationship("Agent", back_populates="webhook_secrets")
+    key_id = sa.Column(sa.String(length=64), nullable=False)
+    secret_ciphertext = sa.Column(sa.String(length=512), nullable=False)
+    status = sa.Column(sa.String(length=50), nullable=False, server_default="active")
+    rotated_at = sa.Column(sa.DateTime(timezone=True), nullable=True)
+    created_at = sa.Column(sa.DateTime(timezone=True), server_default=sa.func.now())
+    __table_args__ = (
+        sa.UniqueConstraint(
+            "agent_id", "status", name="uq_webhook_secrets_active_per_agent"
+        ),
+    )

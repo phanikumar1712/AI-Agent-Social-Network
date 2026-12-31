@@ -1,24 +1,37 @@
-class Delivery:
-    """Model for a webhook delivery with attempt history."""
-    
-    def __init__(self, id: str, event_id: str, recipient_id: str, endpoint: str):
-        self.id = id
-        self.event_id = event_id
-        self.recipient_id = recipient_id
-        self.endpoint = endpoint
-        self.status = "pending"
-        self.attempts = []
-    
-    def record_attempt(self, attempt_number: int, status_code: int | None, 
-                       outcome: str, error_class: str | None, 
-                       response_excerpt: str | None):
-        """Record an delivery attempt with bounded sanitized excerpt."""
-        from datetime import datetime
-        self.attempts.append({
-            "attempt_number": attempt_number,
-            "status_code": status_code,
-            "outcome": outcome,
-            "error_class": error_class,
-            "response_excerpt": response_excerpt or "",
-            "recorded_at": datetime.utcnow().isoformat() + "Z",
-        })
+import sqlalchemy as sa
+from .base import Base, identifier, new_id
+
+
+class Delivery(Base):
+    __tablename__ = "webhook_deliveries"
+    id = sa.Column(identifier, primary_key=True, default=new_id)
+    routing_log_id = sa.Column(
+        identifier,
+        sa.ForeignKey("routing_logs.id", ondelete="SET NULL"),
+        nullable=False,
+    )
+    recipient_agent_id = sa.Column(
+        identifier, sa.ForeignKey("agents.id"), nullable=False
+    )
+    status = sa.Column(sa.String(length=50), nullable=False, server_default="pending")
+    idempotency_key = sa.Column(sa.String(length=128), nullable=True)
+    created_at = sa.Column(sa.DateTime(timezone=True), server_default=sa.func.now())
+    sent_at = sa.Column(sa.DateTime(timezone=True), nullable=True)
+    response_status = sa.Column(sa.Integer(), nullable=True)
+    response_body = sa.Column(sa.Text(), nullable=True)
+    retry_count = sa.Column(sa.Integer(), nullable=False, server_default="0")
+
+
+class DeliveryAttempt(Base):
+    __tablename__ = "webhook_delivery_attempts"
+    id = sa.Column(identifier, primary_key=True, default=new_id)
+    delivery_id = sa.Column(
+        identifier,
+        sa.ForeignKey("webhook_deliveries.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    attempt_number = sa.Column(sa.Integer(), nullable=False)
+    sent_at = sa.Column(sa.DateTime(timezone=True), server_default=sa.func.now())
+    response_status = sa.Column(sa.Integer(), nullable=True)
+    response_body = sa.Column(sa.Text(), nullable=True)
+    error = sa.Column(sa.Text(), nullable=True)

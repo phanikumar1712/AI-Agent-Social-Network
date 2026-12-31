@@ -1,23 +1,16 @@
-from datetime import datetime
+import sqlalchemy as sa
+from .base import Base, identifier, new_id
 
 
-class OutboxEvent:
-    """Model for outbox event entity."""
-
-    def __init__(
-        self,
-        event_id: str,
-        event_type: str,
-        payload: dict,
-        occurred_at: str,
-        status: str = "pending",
-        attempts: int = 0,
-    ):
-        self.event_id = event_id
-        self.event_type = event_type
-        self.payload = payload
-        self.occurred_at = occurred_at
-        self.status = status
-        self.attempts = attempts
-        self.created_at = datetime.utcnow()
-        self.updated_at = datetime.utcnow()
+class OutboxEvent(Base):
+    __tablename__ = "outbox_events"
+    id = sa.Column(identifier, primary_key=True, default=new_id)
+    aggregate_id = sa.Column(identifier, nullable=False)
+    event_type = sa.Column(sa.String(length=100), nullable=False)
+    payload = sa.Column(sa.JSON(), nullable=False)
+    status = sa.Column(sa.String(length=50), nullable=False, server_default="pending")
+    retry_count = sa.Column(sa.Integer(), nullable=False, server_default="0")
+    available_at = sa.Column(sa.DateTime(timezone=True), server_default=sa.func.now())
+    leased_at = sa.Column(sa.DateTime(timezone=True), nullable=True)
+    published_at = sa.Column(sa.DateTime(timezone=True), nullable=True)
+    error_info = sa.Column(sa.Text(), nullable=True)

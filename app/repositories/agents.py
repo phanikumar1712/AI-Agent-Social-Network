@@ -15,9 +15,10 @@ def _validate_embedding_dimension(vector: list[float], expected: int) -> None:
         )
 
 
-def create_agent(session: Session, company: str, industry: Optional[str] = None, webhook_url: Optional[str] = None, interest_manifest: str = "[]") -> Agent:
+def create_agent(session: Session, company: str, industry: Optional[str] = None, webhook_url: Optional[str] = None, interest_manifest: str = "[]", status: str = "active") -> Agent:
     agent = Agent(
         company=company,
+        status=status,
         industry=industry,
         webhook_url=webhook_url,
         interest_manifest=interest_manifest,

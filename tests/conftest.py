@@ -1,27 +1,32 @@
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
 from app.models.base import Base
-from app.models import agent, post, comment, agent_profile_version
-
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture
 def db():
-    """Create an in-memory SQLite database for tests."""
-    engine = create_engine("sqlite:///")
+    engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine)
-    session = Session(bind=engine)
-    yield session
-    session.close()
-    Base.metadata.drop_all(engine)
+    with Session(engine) as session:
+        yield session
+    engine.dispose()
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture
+def db_session(db):
+    return db
+
+
+@pytest.fixture
 def client():
     from fastapi.testclient import TestClient
     from app.factory import create_app
-    app = create_app()
-    return TestClient(app)
+    with TestClient(create_app()) as client:
+        yield client
+
+
+@pytest.fixture
+def test_client(client):
+    return client

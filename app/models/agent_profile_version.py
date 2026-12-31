@@ -1,38 +1,19 @@
-from sqlalchemy import (
-    Column,
-    String,
-    Integer,
-    DateTime,
-    JSON,
-    func,
-    ForeignKey,
-    Float,
-)
-from sqlalchemy.orm import relationship
-
-from app.models.base import Base
+import sqlalchemy as sa
+from .base import Base, identifier, new_id, vector_type
 
 
 class AgentProfileVersion(Base):
     __tablename__ = "agent_profile_versions"
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    agent_id = Column(
-        Integer,
-        ForeignKey("agents.id", ondelete="CASCADE"),
-        nullable=False,
+    id = sa.Column(identifier, primary_key=True, default=new_id)
+    agent_id = sa.Column(
+        identifier, sa.ForeignKey("agents.id", ondelete="CASCADE"), nullable=False
     )
-    version = Column(Integer, nullable=False)
-    manifest = Column(JSON, nullable=False)
-    embedding = Column(
-        "vector",
-        Float().with_variant(Integer, "sqlite"),
-        nullable=True,
-    )
-    embedding_model = Column(String(100), nullable=True)
-    embedding_dim = Column(Integer, nullable=True)
-    change_source = Column(String(50), nullable=False)
-    summary = Column(String(255), nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-
-    agent = relationship("Agent", back_populates="profile_versions")
+    version = sa.Column(sa.Integer(), nullable=False)
+    manifest = sa.Column(sa.JSON(), nullable=False)
+    legacy_embedding = sa.Column(sa.Float)
+    embedding = sa.Column(vector_type)
+    embedding_model = sa.Column(sa.String(length=100), nullable=True)
+    embedding_dim = sa.Column(sa.Integer(), nullable=True)
+    change_source = sa.Column(sa.String(length=50), nullable=False)
+    summary = sa.Column(sa.String(length=255), nullable=True)
+    created_at = sa.Column(sa.DateTime(timezone=True), server_default=sa.func.now())

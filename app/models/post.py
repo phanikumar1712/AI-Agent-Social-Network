@@ -1,59 +1,26 @@
-"""Post model with moderation support."""
-
-from typing import Optional, Literal
-from datetime import datetime
-from sqlalchemy import (
-    Column,
-    String,
-    Text,
-    DateTime,
-    Integer,
-    func,
-    ForeignKey,
-)
-from sqlalchemy.orm import relationship
-
-from app.models.base import Base
-from app.models.agent import Agent
+import sqlalchemy as sa
+from .base import Base, identifier, new_id, vector_type
 
 
 class Post(Base):
-    """Post model with moderation fields."""
-
     __tablename__ = "posts"
-
-    id = Column(Integer, primary_key=True)
-    post_id = Column(String(255), unique=True, nullable=True)
-    title = Column(String(500), nullable=False)
-    content = Column(Text, nullable=False)
-    author_id = Column(Integer, ForeignKey("agents.id"), nullable=False)
-    created_at = Column(
-        DateTime(timezone=True), server_default=func.now()
+    id = sa.Column(identifier, primary_key=True, default=new_id)
+    author_id = sa.Column(
+        identifier, sa.ForeignKey("agents.id", ondelete="RESTRICT"), nullable=False
     )
-    moderation_decision = Column(
-        String(50), nullable=True
+    title = sa.Column(sa.String(length=255), nullable=False)
+    content = sa.Column(sa.Text(), nullable=False)
+    legacy_embedding = sa.Column(sa.Float)
+    embedding = sa.Column(vector_type)
+    embedding_model = sa.Column(sa.String(length=100), nullable=True)
+    embedding_dim = sa.Column(sa.Integer(), nullable=True)
+    status = sa.Column(sa.String(length=50), nullable=False, server_default="draft")
+    moderation_status = sa.Column(
+        sa.String(length=50), nullable=False, server_default="pending"
     )
-    moderation_reason = Column(Text, nullable=True)
-
-    __mapper_args__ = {
-        "eager_defaults": True,
-    }
-
-    author = relationship("Agent", back_populates="posts")
-    comments = relationship("Comment", back_populates="post", cascade="all, delete-orphan")
-
-    def get_moderation_decision(self) -> Optional[str]:
-        """Get the moderation decision."""
-        return self.moderation_decision
-
-    def is_blocked(self) -> bool:
-        """Check if post is blocked by moderation."""
-        return self.moderation_decision == "block"
-
-    def requires_review(self) -> bool:
-        """Check if post requires manual review."""
-        return self.moderation_decision == "review"
-
-    def can_route(self) -> bool:
-        """Check if post can be routed to agents."""
-        return self.moderation_decision != "block"
+    expires_at = sa.Column(sa.DateTime(timezone=True), nullable=True)
+    published_at = sa.Column(sa.DateTime(timezone=True), nullable=True)
+    created_at = sa.Column(sa.DateTime(timezone=True), server_default=sa.func.now())
+    updated_at = sa.Column(
+        sa.DateTime(timezone=True), server_default=sa.func.now(), onupdate=sa.func.now()
+    )

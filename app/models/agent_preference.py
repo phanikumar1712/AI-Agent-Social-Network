@@ -1,36 +1,17 @@
-from sqlalchemy import (
-    UUID,
-    String,
-    Boolean,
-    JSON,
-    DateTime,
-    func,
-)
-from sqlalchemy.orm import relationship
-
-from app.models.base import Base
+import sqlalchemy as sa
+from .base import Base, identifier, new_id
 
 
 class AgentPreference(Base):
     __tablename__ = "agent_preferences"
-
-    id = Column(UUID(as_uuid=True), primary_key=True, server_default=func.gen_random_uuid())
-    agent_id = Column(
-        UUID(as_uuid=True),
-        ForeignKey("agents.id", ondelete="CASCADE"),
-        nullable=False,
-        unique=True,
+    id = sa.Column(identifier, primary_key=True, default=new_id)
+    agent_id = sa.Column(identifier, nullable=False)
+    allowed_channels = sa.Column(sa.JSON(), nullable=False, server_default="[]")
+    routing_score_threshold = sa.Column(sa.Integer(), nullable=True)
+    created_at = sa.Column(sa.DateTime(timezone=True), server_default=sa.func.now())
+    updated_at = sa.Column(
+        sa.DateTime(timezone=True), server_default=sa.func.now(), onupdate=sa.func.now()
     )
-    # notification preferences: which channels/recipients are allowed
-    allowed_channels = Column(JSON, nullable=False, server_default="[]")
-    # threshold for routing scores
-    routing_score_threshold = Column(Integer, nullable=True, server_default="0.5")
-    # created/updated timestamps
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        onupdate=func.now(),
+    __table_args__ = (
+        sa.UniqueConstraint("agent_id", name="uq_agent_preference_per_agent"),
     )
-
-    agent = relationship("Agent", back_populates="preference")
