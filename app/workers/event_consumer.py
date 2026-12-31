@@ -1,3 +1,4 @@
+import logging
 from redis.exceptions import ResponseError
 from app.workers.outbox_publisher import STREAM
 from app.routing.pipeline import route
@@ -20,5 +21,6 @@ def consume(db, redis, consumer, idle_ms=60000):
     message_id, fields = messages[0]
     route(db, fields["event_id"])
     db.commit()
+    logging.info("routing_run=%s stream_id=%s", fields["event_id"], message_id)
     redis.xack(STREAM, GROUP, message_id)
     return True

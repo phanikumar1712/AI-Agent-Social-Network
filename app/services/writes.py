@@ -1,3 +1,4 @@
+from app.core.correlation import request_id
 from fastapi import HTTPException
 from sqlalchemy import select
 from app.models import IdempotencyKey, AuditLog
@@ -38,7 +39,11 @@ def write_once(db, agent, key, model, data, create):
         AuditLog(
             actor_agent_id=agent.id,
             action=f"{kind}.create",
-            details={"id": resource.id},
+            details={
+                "id": resource.id,
+                "request_id": request_id.get(),
+                "post_id": getattr(resource, "post_id", resource.id),
+            },
         )
     )
     db.commit()

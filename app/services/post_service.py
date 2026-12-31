@@ -1,3 +1,4 @@
+from app.core.correlation import request_id
 from datetime import datetime, timezone
 from app.models.post import Post
 from app.models.outbox_event import OutboxEvent
@@ -37,7 +38,11 @@ def create_post_with_outbox(session, payload, author_id):
                 id=post.id,
                 aggregate_id=post.id,
                 event_type="post.published",
-                payload={"post_id": post.id, "author_id": str(author_id)},
+                payload={
+                    "request_id": request_id.get(),
+                    "post_id": post.id,
+                    "author_id": str(author_id),
+                },
             )
         )
     session.flush()

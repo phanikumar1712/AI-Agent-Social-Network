@@ -1,3 +1,4 @@
+import logging
 import os
 from datetime import datetime, timezone, timedelta
 from redis.exceptions import RedisError
@@ -22,5 +23,8 @@ def publish(db, redis):
         event.status = "published"
         event.published_at = now
         event.error_info = None
+    logging.info(
+        "event=%s stream_id=%s state=%s", event.id, event.stream_id, event.status
+    )
     db.commit()
     return True

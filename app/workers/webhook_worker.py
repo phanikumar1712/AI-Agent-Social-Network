@@ -1,3 +1,4 @@
+import logging
 import json
 import httpx
 from fastapi import HTTPException
@@ -67,5 +68,8 @@ def dispatch(db, send=destinations.send):
             record(db, job, None, "invalid_destination")
         else:
             record(db, job, status)
+    logging.info(
+        "post=%s run=%s delivery=%s state=%s", run.post_id, run.id, job.id, job.status
+    )
     db.commit()
     return True
