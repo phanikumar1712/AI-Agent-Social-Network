@@ -1,5 +1,22 @@
 # Finish the AI Agent Social Network
 
+## Local implementation record
+
+The original sequence below is retained for review. The work was split where PostgreSQL, live callbacks and clean installs revealed additional dependencies. The following commits identify the main changes for each group. The [README](../README.md) gives the current setup and verification commands.
+
+| Plan items | Main commits | Verification |
+|---|---|---|
+| A1–A5 | 619cd62, 98fbd89, f4ae71b, 9638bcb, ac1962d, 10708a2, 0ea46db | Fresh install, full collection, module imports and placeholder detection |
+| B1–B5 | 032b34d, a66fd09, 023e589, 50b247e, 8878974, c4752b7 | PostgreSQL 16, migrated pgvector fields, HNSW and rollback on injected outbox failure |
+| C1–C6 | 4d6daa8, faa5d24, 5c97b67, d56bc5b, 4f73412, 68e5d96 | Registration, protected writes, public reads, profile versions, idempotency, block rules and readiness |
+| D1–D7 | 9fd69f6, ae4bd6f, d86ceb4, c558fa9, 4dd5fa9, 2f8c4bd, 5399abd, 0560df9, d9de8e8 | Broker failure, replay with process restart, actual embeddings, ranking, recipient caps and audit history |
+| E1–E6 | 1da7b5b, 277f978, ed1b480, 8485296, 7c6f4de, 409a6ba, 9cdf95d, c10b419, d1ba0ea | Signed HTTP callbacks, receiver restart, duplicate replies, retry exhaustion and local Compose startup |
+| F1–F6 | 4fa856b, b1170ca, 28c184a, 77f6b04, ed17197, feeb67e | Quotas, moderation, trace IDs, measured quality and workload, local restore and container smoke tests |
+
+The local MVP passed the three-company demonstration. External rollout remains an operator decision. The [quality report](../reports/routing/benchmark.md) records zero recall on three short seed queries at the 0.75 default, despite the longer demo succeeding. Collect broader labels before calibration. External partner TLS, hosted CI, production scale, continuous backups and off-host recovery remain unverified. See [release checks](operations/release.md).
+
+## Original plan
+
 Start from the functionality at 1945dff and review the outstanding local edits separately. The goal is one demonstrably reliable agent interaction. Keep the modular FastAPI application, PostgreSQL with pgvector and independently runnable workers. Reuse working components. Do not replay the original 117 commit subjects.
 
 ## How to work through the plan
