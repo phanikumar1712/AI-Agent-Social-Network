@@ -1,64 +1,125 @@
-import hmac
-from fastapi import APIRouter, Depends, status
-from fastapi.responses import JSONResponse
-
-from app.dependencies.auth import get_current_agent
+from datetime import datetime, timezone
+import json
+from fastapi import APIRouter, HTTPException, Header, Request
+from sqlalchemy import select
+from app.models import (
+    Agent,
+    WebhookSecret,
+    Delivery,
+    DeliveryAttempt,
+    AuditLog,
+    IdempotencyKey,
+)
+from app.services.keys import signing_key, cipher
+from app.dependencies.auth import Database, Principal, require_owner, digest
 from app.services.webhook_signing import WebhookSigning
-from app.schemas.webhooks import WebhookPayload, WebhookSecretRotation
+from app.services.visibility import resource_id
 
-router = APIRouter(prefix="/webhooks", tags=["webhooks"])
+router = APIRouter(tags=["webhooks"])
 
-@router.post(
-    "/",
-    status_code=status.HTTP_200_OK,
-    summary="Receive and verify webhook delivery",
-    response_model=None,
-)
-def receive_webhook(webhook_payload: WebhookPayload, current_agent: str = Depends(get_current_agent)) -> JSONResponse:
-    """Receive and verify incoming webhook delivery.
-    
-    Validates HMAC-SHA256 signature, processes the event,
-    and returns acknowledgement.
-    """
-    # Verify the webhook signature using the payload data and agent secret
-    # In production, the secret would come from configuration
-    signing = WebhookSigning(secret=getattr(current_agent, "secret", "test-secret"))
-    
-    # Build payload from webhook data for signature verification
-    payload_string = f"{webhook_payload.data.get('timestamp', 0)}:{webhook_payload.data.get('content', '')}"
-    signature = hmac.new(
-        signing.secret.encode('utf-8'),
-        payload_string.encode('utf-8'),
-        hashlib.sha256
-    ).hexdigest()
-    
-    # Simple check - in production would compare with actual signature from headers
-    # For now, accept the webhook if we can parse it
-    if webhook_payload.event and webhook_payload.data:
-        return JSONResponse(
-            {"delivery_id": "test", "status": "received", "event": webhook_payload.event},
-            status_code=200
+
+@router.post("/rotate-secret")
+def rotate(
+    db: Database,
+    agent: Principal,
+    x_webhook_secret: str = Header(min_length=32, max_length=128),
+):
+    if digest(x_webhook_secret) == agent.token_hash:
+        raise HTTPException(422, "Independent key required")
+    db.refresh(agent, with_for_update=True)
+    key = db.scalar(
+        select(WebhookSecret).where(
+            WebhookSecret.agent_id == agent.id, WebhookSecret.status == "active"
         )
-    else:
-        from fastapi import HTTPException
-        raise HTTPException(status_code=400, detail="Invalid webhook payload")
-
-@router.post(
-    "/{delivery_id}/rotate-secret",
-    status_code=status.HTTP_200_OK,
-    summary="Rotate webhook secret",
-    response_model=None,
-)
-def rotate_webhook_secret(
-    delivery_id: str,
-    webhook_secret_rotation: WebhookSecretRotation
-) -> JSONResponse:
-    """Rotate webhook secret for a delivery.
-    
-    Updates the secret used for HMAC-SHA256 signature verification.
-    """
-    # Implementation would rotate the secret and record audit data
-    return JSONResponse(
-        {"delivery_id": delivery_id, "status": "secret_rotated"},
-        status_code=200
     )
+    if key:
+        key.status = "revoked"
+        key.rotated_at = datetime.now(timezone.utc)
+        db.flush()
+    new = signing_key(agent.id, x_webhook_secret)
+    db.add(new)
+    db.add(AuditLog(action="webhook.rotate", actor_agent_id=agent.id))
+    db.commit()
+    return {"key_id": new.key_id}
+
+
+@router.post("/receive")
+async def receive(
+    request: Request,
+    db: Database,
+    x_webhook_signature: str = Header(),
+    x_webhook_timestamp: int = Header(),
+    x_webhook_key_id: str = Header(),
+):
+    body = await request.body()
+    if len(body) > 65536:
+        raise HTTPException(413, "Event too large")
+    key = db.scalar(
+        select(WebhookSecret)
+        .join(Agent)
+        .where(
+            WebhookSecret.key_id == x_webhook_key_id,
+            WebhookSecret.status == "active",
+            Agent.status == "active",
+        )
+        .with_for_update()
+    )
+    if not key or not WebhookSigning.unsign(
+        cipher().decrypt(key.secret_ciphertext.encode()).decode(),
+        x_webhook_signature,
+        x_webhook_timestamp,
+        body,
+    ):
+        raise HTTPException(400, "Invalid signature")
+    try:
+        data = json.loads(body)
+        delivery = resource_id(data["delivery_id"])
+        if (
+            data["event_type"] != "post.match_found"
+            or data["recipient_id"] != key.agent_id
+        ):
+            raise ValueError
+    except (TypeError, KeyError, ValueError):
+        raise HTTPException(400, "Invalid delivery") from None
+    identity = digest(f"receipt:{key.agent_id}:{delivery}")
+    receipt = db.scalar(select(IdempotencyKey).where(IdempotencyKey.key == identity))
+    fingerprint = digest(body.hex())
+    if receipt and receipt.fingerprint != fingerprint:
+        raise HTTPException(409, "Changed delivery body")
+    if not receipt:
+        db.add(
+            IdempotencyKey(
+                key=identity,
+                owner_type="receipt",
+                owner_id=delivery,
+                fingerprint=fingerprint,
+            )
+        )
+        db.commit()
+    return {"delivery_id": delivery, "status": "duplicate" if receipt else "processed"}
+
+
+@router.get("/{delivery_id}/status")
+def history(delivery_id: str, db: Database, agent: Principal):
+    delivery = db.get(Delivery, resource_id(delivery_id))
+    if not delivery:
+        raise HTTPException(404, "Unknown delivery")
+    require_owner(agent, delivery.recipient_agent_id)
+    attempts = db.scalars(
+        select(DeliveryAttempt)
+        .where(DeliveryAttempt.delivery_id == delivery.id)
+        .order_by(DeliveryAttempt.attempt_number)
+    )
+    return {
+        "status": delivery.status,
+        "delivery_id": delivery.id,
+        "attempts": [
+            {
+                "attempt_number": a.attempt_number,
+                "status_code": a.response_status,
+                "sent_at": a.sent_at,
+                "error": a.error,
+            }
+            for a in attempts
+        ],
+    }

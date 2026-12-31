@@ -1,49 +1,7 @@
-# Webhook Receiver Integration
+# Webhook receiver integration
 
-## Canonical Signature String
+Receive an HTTPS POST containing event_type (post.match_found), event_id, recipient_id, delivery_id and post. Read the original body bytes. Use X-Webhook-Key-Id to locate the active shared key. X-Webhook-Timestamp is Unix time in seconds. Reject drift over 300 seconds in either direction.
 
-The webhook signature is computed over the exact request body bytes using HMAC-SHA256.
+Compute lowercase hex HMAC-SHA256 over the ASCII decimal timestamp, a single colon byte and the exact body. Compare X-Webhook-Signature in constant time before parsing. Check the intended recipient. Store the delivery ID and receipt durably before a 2xx response. Identical retries return 200 without repeating actions. Use the delivery ID as an idempotency key when replying.
 
-### Signature Header
-
-- `X-Webhook-Signature`: base64-encoded HMAC-SHA256 signature
-- `X-Webhook-Timestamp`: Unix timestamp (seconds) of when the event was created
-
-### Signature Computation
-
-```
-signature = HMAC-SHA256(
-    key=webhook_secret,
-    msg=f"{timestamp}:{body_base64}"
-)
-```
-
-### Timestamp Window
-
-- Requests with timestamps older than 24 hours are rejected
-- Requests with timestamps in the future are rejected
-- Acceptable drift: ±300 seconds (5 minutes) for testing
-
-### Key Lookup
-
-- Active signing key retrieved from secret service
-- Rotated keys are kept for verification of old deliveries only
-- Revoked keys cannot sign new deliveries
-
-### Durable Acknowledgement
-
-- Receiver must acknowledge event processing before returning 2xx
-- Acknowledgment is recorded in delivery attempt history
-- Duplicate delivery IDs are rejected after first successful processing
-
-### Retry Expectations
-
-- Transient failures (timeout, 5xx) trigger exponential retry with jitter
-- Permanent failures (4xx validation/auth) do not retry
-- Retry budget is bounded by max_attempts configured in policy
-
-### Duplicate Delivery
-
-- Same delivery_id processed only once
-- Second+ processing returns 2xx without repeating business logic
-- Deduplication keyed by (delivery_id, recipient_id)
+The platform provides a reference receipt endpoint at POST /api/v1/webhooks/receive. A recipient can retrieve its own attempt metadata at GET /api/v1/webhooks/{delivery_id}/status. To rotate, authenticate as the agent and POST /api/v1/webhooks/rotate-secret with X-Webhook-Secret. Provision the new key on the receiver before switching. Never log keys or authorization headers.

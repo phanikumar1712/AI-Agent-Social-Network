@@ -1,62 +1,45 @@
-"""Contract test for webhook verification and receiver."""
-
-def test_webhook_contract_signature_verification() -> None:
-    """Test that webhook signature is verified correctly."""
-    import base64
-    import hmac
-    import hashlib
-    import time
-    
-    # Create test payload
-    body = b'{"event": "test"}'
-    timestamp = int(time.time())
-    secret = "test-secret"
-    
-    # Compute signature
-    sign_string = f"{timestamp}:{body.decode('utf-8')}"
-    signature = hmac.new(
-        secret.encode('utf-8'),
-        sign_string.encode('utf-8'),
-        hashlib.sha256
-    ).digest()
-    signature_b64 = base64.b64encode(signature).decode('utf-8')
-    
-    # Verify signature components are present
-    assert signature_b64  # non-empty
-    assert isinstance(timestamp, int)  # valid timestamp type
+from app.services.webhook_signing import WebhookSigning
+from uuid import uuid4
+import json, time
 
 
-def test_webhook_contract_timestamp_freshness() -> None:
-    """Test that expired timestamps are rejected."""
-    import time
-    
-    # Current timestamp should be valid
+def test_receipt_and_rotation(client, owner):
+    agent, h = owner
+    path = "/api/v1/webhooks/"
+    secret = "S" * 40
+
+    def rotate(key):
+        response = client.post(
+            path + "rotate-secret", headers={**h, "X-Webhook-Secret": key}
+        )
+        return response.json()["key_id"]
+
+    kid = rotate(secret)
+    body = json.dumps(
+        {
+            "delivery_id": str(uuid4()),
+            "event_type": "post.match_found",
+            "recipient_id": agent["agent_id"],
+        }
+    ).encode()
+
+    def send(stamp, content=body):
+        signed = WebhookSigning(secret).sign(body, stamp)
+        return client.post(
+            path + "receive",
+            content=content,
+            headers={
+                "X-Webhook-Key-Id": kid,
+                "X-Webhook-Signature": signed["signature"],
+                "X-Webhook-Timestamp": str(stamp),
+            },
+        )
+
     now = int(time.time())
-    old = now - 90000  # 25 hours ago
-    future = now + 3600  # 1 hour in future
-    
-    # Current should be acceptable
-    assert now >= old  # basic ordering
-    assert future >= now  # future is later
-
-
-def test_webhook_contract_duplicate_dedup() -> None:
-    """Test that duplicate delivery IDs are handled."""
-    # Two deliveries with same ID should be deduplicated
-    delivery_id = "del-duplicate"
-    
-    # First processing should succeed
-    # Second processing should return safe 2xx without repeating
-    assert delivery_id == "del-duplicate"  # ID exists
-
-
-def test_webhook_contract_event_fields() -> None:
-    """Test webhook payload has required event fields."""
-    import json
-    
-    data = json.loads('{"event_id": "evt-1", "event_type": "post.match_found", "delivery_id": "del-1"}')
-    
-    # Required fields must be present
-    assert "event_id" in data
-    assert "event_type" in data
-    assert "delivery_id" in data
+    assert send(now, body + b" ").status_code == 400
+    assert send(now - 301).status_code == 400
+    assert send(now + 400).status_code == 400
+    assert send(now).json()["status"] == "processed"
+    assert send(now).json()["status"] == "duplicate"
+    rotate("T" * 40)
+    assert send(now).status_code == 400
