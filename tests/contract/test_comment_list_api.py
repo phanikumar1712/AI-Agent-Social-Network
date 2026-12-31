@@ -13,6 +13,7 @@ def test_list_comments_returns_page(client: TestClient):
 
 def test_list_comments_with_cursor(client: TestClient):
     """GET /api/v1/comments with a cursor works."""
-    response = client.get("/api/v1/comments?cursor=abc&limit=20")
+    response = client.get(
+        "/api/v1/comments?cursor=00000000-0000-0000-0000-000000000000&limit=20"
+    )
     assert response.status_code == 200
-

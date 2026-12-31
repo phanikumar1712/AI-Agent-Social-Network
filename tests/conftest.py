@@ -88,3 +88,10 @@ def enroll(client):
 @pytest.fixture
 def owner(enroll):
     return enroll()
+
+
+@pytest.fixture
+def published(client, owner):
+    return client.post(
+        "/api/v1/posts/", headers=owner[1], json={"title": "Sale", "content": "20% off"}
+    ).json()["post_id"]
