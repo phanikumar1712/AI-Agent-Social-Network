@@ -130,6 +130,7 @@ def route(db, event_id):
             f"{post.title} {post.content}",
             settings.reranker_provider,
         )
+        recipients = []
         for position, item in enumerate(decisions, 1):
             agent, decision = item.agent, item.state
             log = RoutingLog(
@@ -144,15 +145,18 @@ def route(db, event_id):
                 exclusion_reason=None if decision == "selected" else decision,
             )
             db.add(log)
-            db.flush()
             if decision == "selected":
-                db.add(
-                    Delivery(
-                        routing_log_id=log.id,
-                        recipient_agent_id=agent.id,
-                        idempotency_key=f"{event.id}:{agent.id}",
-                    )
-                )
+                recipients.append(log)
+        # One batch for logs followed by one for deliveries referencing their IDs.
+        db.flush()
+        db.add_all(
+            Delivery(
+                routing_log_id=log.id,
+                recipient_agent_id=log.target_agent_id,
+                idempotency_key=f"{event.id}:{log.target_agent_id}",
+            )
+            for log in recipients
+        )
         run.state = "completed"
     run.completed_at = datetime.now(timezone.utc)
     db.flush()

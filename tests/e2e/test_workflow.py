@@ -159,6 +159,21 @@ def test_workflow(stack, tmp_path, monkeypatch, provider):
             "Cashback offers for food delivery orders paid with digital wallets",
         )
         bajaj, _, _ = register("Bajaj", "Motorcycle factory assembly and vehicle parts")
+        # Explicitly enabled and disabled channels must be filtered before top-k.
+        from app.models import AgentPreference
+
+        muted, _, _ = register(
+            "Muted",
+            "Cashback offers for food delivery orders paid with digital wallets",
+        )
+        with Session(engine()) as db:
+            db.add_all(
+                [
+                    AgentPreference(agent_id=phonepe, allowed_channels=["webhook"]),
+                    AgentPreference(agent_id=muted, allowed_channels=["email"]),
+                ]
+            )
+            db.commit()
         headers = {"Authorization": "Bearer " + token, "Idempotency-Key": "diwali"}
         data = {
             "title": "Diwali cashback",

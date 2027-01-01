@@ -1,14 +1,18 @@
-from sqlalchemy import select
+from sqlalchemy import select, cast
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import load_only
 import numpy as np
 
 from app.models.agent import Agent
 from app.models.post import Post
 
 
-def nearest(session, model, embedding, limit, filters=()):
+def nearest(session, model, embedding, limit, filters=(), *, shortlist=False):
     """Use indexed cosine distance on PostgreSQL and exact ranking in SQLite."""
     query = select(model).where(model.embedding.is_not(None), *filters)
     if session.get_bind().dialect.name == "postgresql":
+        if shortlist:
+            query = query.options(load_only(model.id, model.interest_manifest))
         distance = model.embedding.cosine_distance(embedding)
         return session.execute(
             query.add_columns(distance).order_by(distance).limit(limit)
@@ -58,11 +62,25 @@ def candidates(db, post, limit):
     reverse = select(AgentBlock.agent_id).where(
         AgentBlock.blocked_agent_id == post.author_id
     )
-    disabled = [
-        pref.agent_id
-        for pref in db.scalars(select(AgentPreference))
-        if "webhook" not in pref.allowed_channels
-    ]
+    if db.get_bind().dialect.name == "postgresql":
+        # Use the unique preference index instead of loading all channel lists.
+        disabled = (
+            select(AgentPreference.agent_id)
+            .where(
+                AgentPreference.agent_id == Agent.id,
+                ~cast(AgentPreference.allowed_channels, JSONB).contains(["webhook"]),
+            )
+            .exists()
+        )
+        enabled = ~disabled
+    else:
+        enabled = Agent.id.not_in(
+            [
+                pref.agent_id
+                for pref in db.scalars(select(AgentPreference))
+                if "webhook" not in pref.allowed_channels
+            ]
+        )
     filters = [
         Agent.status == "active",
         Agent.id != post.author_id,
@@ -72,6 +90,6 @@ def candidates(db, post, limit):
         Agent.id.not_in(blocked),
         Agent.id.not_in(reverse),
         Agent.industry.not_in(excluded),
-        Agent.id.not_in(disabled),
+        enabled,
     ]
-    return nearest(db, Agent, post.embedding, limit, filters)
+    return nearest(db, Agent, post.embedding, limit, filters, shortlist=True)

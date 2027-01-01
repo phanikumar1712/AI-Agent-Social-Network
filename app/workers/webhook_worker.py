@@ -2,7 +2,8 @@ import logging
 import json
 import httpx
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, and_
+from sqlalchemy.orm import load_only
 from app.models import Agent, RoutingLog, RoutingRun, Post, WebhookSecret
 from app.repositories.deliveries import due, record
 from app.services import destinations
@@ -15,15 +16,21 @@ def dispatch(db, send=destinations.send):
     job = due(db)
     if not job:
         return False
-    log = db.get(RoutingLog, job.routing_log_id)
-    run = db.get(RoutingRun, log.run_id)
-    post = db.scalar(select(Post).where(Post.id == run.post_id, *visible()))
-    agent = db.get(Agent, job.recipient_agent_id)
-    key = db.scalar(
-        select(WebhookSecret).where(
-            WebhookSecret.agent_id == agent.id, WebhookSecret.status == "active"
+    log, run, post, agent, key = db.execute(
+        select(RoutingLog, RoutingRun, Post, Agent, WebhookSecret)
+        .join_from(RoutingLog, RoutingRun, RoutingRun.id == RoutingLog.run_id)
+        .outerjoin(Post, and_(Post.id == RoutingRun.post_id, *visible()))
+        .join(Agent, Agent.id == job.recipient_agent_id)
+        .outerjoin(
+            WebhookSecret,
+            and_(WebhookSecret.agent_id == Agent.id, WebhookSecret.status == "active"),
         )
-    )
+        .where(RoutingLog.id == job.routing_log_id)
+        .options(
+            load_only(Post.id, Post.author_id, Post.title, Post.content),
+            load_only(Agent.id, Agent.status, Agent.webhook_url),
+        )
+    ).one()
     if (
         not post
         or agent.status != "active"
