@@ -1,22 +1,60 @@
-"""Cosine ranking for stored post and agent vectors."""
+"""Score the retrieved shortlist before applying recipient limits."""
+
+from dataclasses import dataclass
+import math
+import re
+
+
+@dataclass(frozen=True)
+class Decision:
+    agent: object
+    cosine: float
+    coverage: float | None
+    score: float
+    state: str
+
+
+def terms(text):
+    return set(re.findall(r"[^\W_]+", text.casefold()))
+
+
+def decide(pairs, threshold, cap, preferences, query="", provider="default"):
+    """Keep explicit recipient cosine floors even when lexical evidence helps."""
+    if not 0 <= threshold <= 1 or cap < 1 or provider not in ("default", "hybrid-v1"):
+        raise ValueError("Invalid routing policy")
+    tokens = terms(query) if provider == "hybrid-v1" else set()
+    scored = []
+    for agent, distance in pairs:
+        if not math.isfinite(distance):
+            raise ValueError("Invalid candidate distance")
+        cosine = max(-1.0, min(1.0, 1 - float(distance)))
+        score = cosine
+        coverage = None
+        if tokens:
+            shared = len(tokens & terms(agent.interest_manifest or ""))
+            coverage = shared / len(tokens)
+            # Require semantic support and multiple distinct matching words.
+            if cosine >= 0.55 and shared >= 2:
+                score += 0.30 * coverage**2 * (1 - cosine)
+        scored.append((agent, cosine, coverage, score))
+
+    selected = 0
+    for agent, cosine, coverage, score in sorted(
+        scored, key=lambda row: (-row[3], row[0].id)
+    ):
+        if score < threshold or cosine < preferences.get(agent.id, 0):
+            state = "below_threshold"
+        elif selected >= cap:
+            state = "recipient_cap"
+        else:
+            selected += 1
+            state = "selected"
+        yield Decision(agent, cosine, coverage, score, state)
 
 
 def rank(pairs, threshold, cap, preferences):
-    """Return auditable decisions with stable ties and recipient-specific floors."""
-    if not 0 <= threshold <= 1 or cap < 1:
-        raise ValueError("Invalid routing policy")
-    selected = 0
-    for agent, distance in sorted(pairs, key=lambda pair: (pair[1], pair[0].id)):
-        score = max(-1.0, min(1.0, 1 - float(distance)))
-        floor = max(threshold, preferences.get(agent.id, 0))
-        if score < floor:
-            decision = "below_threshold"
-        elif selected >= cap:
-            decision = "recipient_cap"
-        else:
-            selected += 1
-            decision = "selected"
-        yield agent, score, decision
+    for item in decide(pairs, threshold, cap, preferences):
+        yield item.agent, item.score, item.state
 
 
 def route(db, event_id):
@@ -44,7 +82,12 @@ def route(db, event_id):
     run = RoutingRun(
         id=event_id,
         post_id=event.aggregate_id,
-        pipeline_version="cosine-v1",
+        pipeline_version="cosine-v1"
+        if settings.reranker_provider == "default"
+        else settings.reranker_provider,
+        reranker_model=None
+        if settings.reranker_provider == "default"
+        else settings.reranker_provider,
         threshold=settings.score_threshold,
         recipient_cap=settings.max_recipients,
         state="skipped",
@@ -60,18 +103,28 @@ def route(db, event_id):
             p.agent_id: p.routing_score_threshold / 100
             for p in db.scalars(
                 select(AgentPreference).where(
-                    AgentPreference.routing_score_threshold.is_not(None)
+                    AgentPreference.agent_id.in_([agent.id for agent, _ in pairs]),
+                    AgentPreference.routing_score_threshold.is_not(None),
                 )
             )
         }
-        for position, (agent, score, decision) in enumerate(
-            rank(pairs, run.threshold, run.recipient_cap, prefs), 1
-        ):
+        decisions = decide(
+            pairs,
+            run.threshold,
+            run.recipient_cap,
+            prefs,
+            f"{post.title} {post.content}",
+            settings.reranker_provider,
+        )
+        for position, item in enumerate(decisions, 1):
+            agent, decision = item.agent, item.state
             log = RoutingLog(
                 run_id=run.id,
                 target_agent_id=agent.id,
-                vector_score=score,
-                final_score=score,
+                vector_score=item.cosine,
+                lexical_score=item.coverage,
+                rerank_score=item.score if run.reranker_model else None,
+                final_score=item.score,
                 candidate_rank=position,
                 decision_state=decision,
                 exclusion_reason=None if decision == "selected" else decision,

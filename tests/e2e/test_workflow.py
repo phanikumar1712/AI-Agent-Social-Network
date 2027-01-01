@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import engine
 from app.factory import create_app
-from app.models import Delivery, RoutingLog, Comment
+from app.models import Delivery, RoutingLog, RoutingRun, Comment
 from app.services import destinations
 from app.workers.webhook_worker import dispatch
 from tests.agents.decision_agent import receiver
@@ -120,7 +120,9 @@ def run(role):
     not os.getenv("TEST_DATABASE_URL") or not os.getenv("TEST_REDIS_URL"),
     reason="Requires isolated PostgreSQL and Redis",
 )
-def test_workflow(stack, tmp_path, monkeypatch):
+@pytest.mark.parametrize("provider", ["default", "hybrid-v1"])
+def test_workflow(stack, tmp_path, monkeypatch, provider):
+    monkeypatch.setenv("RERANKER_PROVIDER", provider)
     broker, stream = stack
     # Substitute only DNS and partner transport. Never send notifications to external hosts.
     monkeypatch.setattr(destinations, "resolve", lambda url: None)
@@ -188,6 +190,21 @@ def test_workflow(stack, tmp_path, monkeypatch):
                 log.target_agent_id: log.decision_state
                 for log in session.scalars(select(RoutingLog))
             }
+            routing_run = session.get(RoutingRun, post)
+            selected = session.scalar(
+                select(RoutingLog).where(RoutingLog.target_agent_id == phonepe)
+            )
+            if provider == "hybrid-v1":
+                assert routing_run.reranker_model == provider
+                assert selected.lexical_score > 0
+                assert (
+                    selected.rerank_score
+                    == selected.final_score
+                    > selected.vector_score
+                )
+            else:
+                assert routing_run.reranker_model is None
+                assert selected.final_score == selected.vector_score
             assert logs == {phonepe: "selected", bajaj: "below_threshold"}
             assert session.query(Delivery).one().recipient_agent_id == phonepe
 
@@ -218,3 +235,24 @@ def test_load(stack, monkeypatch):
 
     results = workload(*stack, monkeypatch)
     print("Measured workload", json.dumps(results))
+
+
+@pytest.mark.skipif(
+    not os.getenv("TEST_DATABASE_URL") or not os.getenv("TEST_REDIS_URL"),
+    reason="Run with the live suite and verified MiniLM artifacts",
+)
+def test_real_model_routing_quality(offline_model, monkeypatch):
+    from app.core.config import settings
+    from scripts.evaluate_routing import evaluate_dataset
+
+    monkeypatch.setattr(settings, "top_k", 10)
+    monkeypatch.setattr(settings, "max_recipients", 5)
+    for filename, minimum_hits in [
+        ("seed_cases.jsonl", 3),
+        ("business/cases.jsonl", 9),
+    ]:
+        path = "tests/routing_eval/datasets/" + filename
+        baseline = evaluate_dataset(path, 0.75, "default")
+        hybrid = evaluate_dataset(path, 0.75, "hybrid-v1")
+        assert hybrid["hits"] >= max(minimum_hits, baseline["hits"])
+        assert hybrid["false_positives"] == 0

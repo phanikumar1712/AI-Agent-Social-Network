@@ -74,6 +74,11 @@ class Settings:
             os.getenv("MAX_RECIPIENTS", "5")
         )
         
+        if self.reranker_provider not in {"default", "hybrid-v1"}:
+            raise ValueError("RERANKER_PROVIDER must be default or hybrid-v1")
+        if not 0 <= self.score_threshold <= 1 or min(self.top_k, self.max_recipients) < 1:
+            raise ValueError("Invalid routing threshold or limits")
+
         # Webhook settings
         self.webhook_timeout: int = int(
             os.getenv("WEBHOOK_TIMEOUT", "30")

@@ -5,6 +5,10 @@ x-runtime: &runtime
     DATABASE_URL: postgresql+psycopg2://app:${POSTGRES_PASSWORD:?generate local settings}@postgres/app
     REDIS_URL: redis://redis:6379/0
     WEBHOOK_MASTER_KEY: ${WEBHOOK_MASTER_KEY:?generate local settings}
+    RERANKER_PROVIDER: ${RERANKER_PROVIDER:-default}
+    SCORE_THRESHOLD: ${SCORE_THRESHOLD:-0.75}
+    TOP_K: ${TOP_K:-10}
+    MAX_RECIPIENTS: ${MAX_RECIPIENTS:-5}
     REGISTRATION_TOKEN: ${REGISTRATION_TOKEN:?generate local settings}
   depends_on:
     migrate: {condition: service_completed_successfully}

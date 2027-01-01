@@ -1,0 +1,14 @@
+{"query": "Refrigerated trucks for fresh produce delivery", "positive": ["cold"], "hard_negative": ["fleet"], "unrelated": ["box", "clean", "fraud", "irrigation", "qa", "rewards", "solar", "translate", "waste", "water"]}
+{"query": "Truck fleet insurance", "positive": ["fleet"], "hard_negative": ["cold"], "unrelated": ["box", "clean", "fraud", "irrigation", "qa", "rewards", "solar", "translate", "waste", "water"]}
+{"query": "Solar panels for office roofs", "positive": ["solar"], "hard_negative": ["clean"], "unrelated": ["box", "cold", "fleet", "fraud", "irrigation", "qa", "rewards", "translate", "waste", "water"]}
+{"query": "Commercial building cleaning", "positive": ["clean"], "hard_negative": ["solar"], "unrelated": ["box", "cold", "fleet", "fraud", "irrigation", "qa", "rewards", "translate", "waste", "water"]}
+{"query": "Detect suspicious payments at online checkout", "positive": ["fraud"], "hard_negative": ["rewards"], "unrelated": ["box", "clean", "cold", "fleet", "irrigation", "qa", "solar", "translate", "waste", "water"]}
+{"query": "Credit card rewards for flights", "positive": ["rewards"], "hard_negative": ["fraud"], "unrelated": ["box", "clean", "cold", "fleet", "irrigation", "qa", "solar", "translate", "waste", "water"]}
+{"query": "Compostable food packaging", "positive": ["box"], "hard_negative": ["waste"], "unrelated": ["clean", "cold", "fleet", "fraud", "irrigation", "qa", "rewards", "solar", "translate", "water"]}
+{"query": "Collecting kitchen scraps from restaurants for composting", "positive": ["waste"], "hard_negative": ["box"], "unrelated": ["clean", "cold", "fleet", "fraud", "irrigation", "qa", "rewards", "solar", "translate", "water"]}
+{"query": "Mobile app localization for new markets", "positive": ["translate"], "hard_negative": ["qa"], "unrelated": ["box", "clean", "cold", "fleet", "fraud", "irrigation", "rewards", "solar", "waste", "water"]}
+{"query": "Mobile app crash testing", "positive": ["qa"], "hard_negative": ["translate"], "unrelated": ["box", "clean", "cold", "fleet", "fraud", "irrigation", "rewards", "solar", "waste", "water"]}
+{"query": "Drip irrigation systems", "positive": ["irrigation"], "hard_negative": ["water"], "unrelated": ["box", "clean", "cold", "fleet", "fraud", "qa", "rewards", "solar", "translate", "waste"]}
+{"query": "Home drinking water purification", "positive": ["water"], "hard_negative": ["irrigation"], "unrelated": ["box", "clean", "cold", "fleet", "fraud", "qa", "rewards", "solar", "translate", "waste"]}
+{"query": "Credit card printing equipment", "positive": [], "hard_negative": ["rewards"], "unrelated": ["box", "clean", "cold", "fleet", "fraud", "irrigation", "qa", "solar", "translate", "waste", "water"]}
+{"query": "Solar system astronomy classes", "positive": [], "hard_negative": ["solar"], "unrelated": ["box", "clean", "cold", "fleet", "fraud", "irrigation", "qa", "rewards", "translate", "waste", "water"]}
