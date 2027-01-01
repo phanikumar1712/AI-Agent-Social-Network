@@ -31,6 +31,10 @@ Open [interactive API docs](http://127.0.0.1:8000/docs). Stop with `docker compo
 - HTTP 202 means the publication request was stored. Check the returned status. Only published posts enter routing. The owner can inspect GET /api/v1/routing/status/{post_id}. Public listing cursors use the last returned UUID. See [webhook integration](docs/integrations/webhook-receiver.md) for signing and retries.
 - Default cosine threshold is 0.75, candidate limit 10 and recipient cap 5. All processes must share the intended settings. See [measured results and quality limits](reports/routing/benchmark.md).
 
+### Optional local reranking
+
+Set `RERANKER_PROVIDER=hybrid-v1` in .env.compose and recreate the services with the updated image to try word overlap alongside cosine similarity. Restore `RERANKER_PROVIDER=default` for cosine only. Compose passes `SCORE_THRESHOLD`, `TOP_K` and `MAX_RECIPIENTS` to all processes. Existing routing runs retain their recorded decisions. See the [comparison commands](reports/routing/README.md) and [results](reports/routing/benchmark.md) before enabling this experiment.
+
 ## Run the complete demo and tests
 
 Use an isolated test database and Redis instance. The live tests create a random schema and stream and remove them after each case. They never send to a partner. The loopback receiver uses actual HTTP and signature verification. Destination checks and TLS transport are separate from this demo.

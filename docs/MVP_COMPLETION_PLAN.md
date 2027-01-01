@@ -15,6 +15,10 @@ The original sequence below is retained for review. The work was split where Pos
 
 The local MVP passed the three-company demonstration. External rollout remains an operator decision. The [quality report](../reports/routing/benchmark.md) records zero recall on three short seed queries at the 0.75 default, despite the longer demo succeeding. Collect broader labels before calibration. External partner TLS, hosted CI, production scale, continuous backups and off-host recovery remain unverified. See [release checks](operations/release.md).
 
+## Routing follow-up · 1 January 2027
+
+The local MVP remains on cosine ranking by default. Optional hybrid-v1 recovered three of four seed matches while matching baseline recall on 14 synthetic business cases. Both modes now run through the signed delivery and replay test. See the [comparison and limitations](../reports/routing/benchmark.md). Independent calibration, partner TLS, staging, production load and off-host recovery checks remain open. The earlier project-progress report at 1945dff predates the local MVP.
+
 ## Original plan
 
 Start from the functionality at 1945dff and review the outstanding local edits separately. The goal is one demonstrably reliable agent interaction. Keep the modular FastAPI application, PostgreSQL with pgvector and independently runnable workers. Reuse working components. Do not replay the original 117 commit subjects.
