@@ -10,7 +10,8 @@ from app.models import Agent
 from app.core.config import settings
 
 
-def evaluate_dataset(dataset_path, threshold=None, provider=None):
+def evaluate_dataset(dataset_path, threshold=None, provider=None, *, encode=None):
+    encode = encode or vectors.encode
     path = Path(dataset_path)
     profiles = json.loads(path.with_name("profiles.json").read_text())
     threshold = settings.score_threshold if threshold is None else threshold
@@ -20,14 +21,14 @@ def evaluate_dataset(dataset_path, threshold=None, provider=None):
     hits = total = returned = negatives = avoided = 0
     for line in path.read_text().splitlines():
         case = json.loads(line)
-        query = vectors.encode(case["query"])
+        query = encode(case["query"])
         labels = set(case["positive"])
         hard = set(case["hard_negative"])
         pool = labels | hard | set(case["unrelated"])
         pairs = []
         for name in sorted(pool):
             if name not in embeddings:
-                embeddings[name] = vectors.encode(profiles[name])
+                embeddings[name] = encode(profiles[name])
             vector = embeddings[name]
             distance = 1 - float(
                 query @ vector / (np.linalg.norm(query) * np.linalg.norm(vector))
