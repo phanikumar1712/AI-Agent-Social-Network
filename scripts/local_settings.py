@@ -11,6 +11,7 @@ def generate(path=".env.compose"):
     ) as target:
         print("POSTGRES_PASSWORD=" + secrets.token_hex(24), file=target)
         print("WEBHOOK_MASTER_KEY=" + Fernet.generate_key().decode(), file=target)
+        print("METRICS_TOKEN=" + secrets.token_hex(32), file=target)
         print("REGISTRATION_TOKEN=" + secrets.token_hex(32), file=target)
 
 

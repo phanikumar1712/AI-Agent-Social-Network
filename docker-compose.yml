@@ -9,6 +9,7 @@ x-runtime: &runtime
     SCORE_THRESHOLD: ${SCORE_THRESHOLD:-0.75}
     TOP_K: ${TOP_K:-10}
     MAX_RECIPIENTS: ${MAX_RECIPIENTS:-5}
+    METRICS_TOKEN: ${METRICS_TOKEN:-}
     REGISTRATION_TOKEN: ${REGISTRATION_TOKEN:?generate local settings}
   depends_on:
     migrate: {condition: service_completed_successfully}

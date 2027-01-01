@@ -1,3 +1,4 @@
+from app.core.observability import install
 from app.core.correlation import request_id
 import os
 from uuid import uuid4
@@ -74,4 +75,5 @@ def create_app():
         )
 
     app.include_router(api_router)
+    install(app)
     return app

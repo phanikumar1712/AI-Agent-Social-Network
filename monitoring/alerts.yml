@@ -1,0 +1,37 @@
+groups:
+  - name: aisn
+    rules:
+      - alert: AISNScrapeFailed
+        expr: up{job="aisn"} == 0
+        for: 2m
+        annotations:
+          summary: Check API availability and the metrics bearer token
+      - alert: AISNSourceUnavailable
+        expr: aisn_metrics_source_up == 0
+        for: 1m
+        annotations:
+          summary: 'Check connectivity to {{ $labels.source }}'
+      - alert: AISNWorkerStalled
+        expr: aisn_worker_up == 0
+        for: 1m
+        annotations:
+          summary: 'No recent successful loop for {{ $labels.role }}'
+      - alert: AISNWorkerErrors
+        expr: increase(aisn_worker_errors_total[5m]) >= 3
+        annotations:
+          summary: 'Inspect {{ $labels.role }} worker logs'
+      - alert: AISNQueueOverdue
+        expr: aisn_queue_overdue_seconds > 120
+        for: 2m
+        annotations:
+          summary: 'Check the {{ $labels.queue }} queue and downstream dependencies'
+      - alert: AISNRoutingBacklog
+        expr: aisn_routing_lag > 100 or aisn_routing_pending > 100
+        for: 5m
+        annotations:
+          summary: Check routing consumers and database latency
+      - alert: AISNDeadLetters
+        expr: aisn_webhook_dead_letters > 0
+        for: 1m
+        annotations:
+          summary: Inspect failed destinations and retry history before replay

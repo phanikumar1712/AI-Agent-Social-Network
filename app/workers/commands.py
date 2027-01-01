@@ -4,6 +4,8 @@ import logging
 import os
 import signal
 import threading
+import time
+from app.core.observability import report
 from uuid import uuid4
 import click
 from redis import Redis
@@ -26,7 +28,9 @@ def worker(role, once):
         os.environ["REDIS_URL"], decode_responses=True, socket_timeout=5
     )
     consumer = str(uuid4())
+    last_report = None
     while not stop.is_set():
+        start = time.monotonic()
         try:
             with Session(engine()) as db:
                 if role == "publish":
@@ -36,11 +40,17 @@ def worker(role, once):
                 else:
                     worked = dispatch(db)
         except Exception as exc:
+            report(broker, role, "error", time.monotonic() - start)
             if once:
                 raise
             logging.error("worker=%s error=%s", role, type(exc).__name__)
             stop.wait(2)
             continue
+        if worked or last_report is None or start - last_report >= 10:
+            report(
+                broker, role, "worked" if worked else "idle", time.monotonic() - start
+            )
+            last_report = start
         if once:
             return
         if not worked:

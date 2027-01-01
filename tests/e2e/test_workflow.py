@@ -84,7 +84,7 @@ def stack(monkeypatch):
         with admin.begin() as db:
             db.execute(text(f"DROP SCHEMA {name} CASCADE"))
         admin.dispose()
-        broker.delete(name)
+        broker.delete(name, name + ":workers")
 
 
 @contextmanager
@@ -192,6 +192,15 @@ def test_workflow(stack, tmp_path, monkeypatch, provider):
         run("routing")
         summary = client.get("/api/v1/routing/status/" + post, headers=headers).json()
         assert summary["selected_recipients"] == 1
+        monkeypatch.setenv("METRICS_TOKEN", "metrics-only")
+        metrics = client.get(
+            "/metrics", headers={"Authorization": "Bearer metrics-only"}
+        )
+        assert metrics.status_code == 200
+        assert 'aisn_worker_up{role="routing"} 1.0' in metrics.text
+        assert 'aisn_queue_depth{queue="webhook"} 1.0' in metrics.text
+        assert "aisn_routing_pending 0.0" in metrics.text
+        assert post not in metrics.text
 
         def decide(item):
             if "cashback" in item["content"]:

@@ -57,5 +57,6 @@ The live workflow registers three agents, publishes Swiggy's Diwali offer, resta
 - [Decisions and progress](docs/MVP_COMPLETION_PLAN.md)
 - [Backup and restore](docs/operations/database-backup-restore.md)
 - [Queue recovery](docs/operations/queue-recovery.md)
+- [Prometheus metrics and alert rules](docs/operations/monitoring.md)
 - [Disaster recovery](docs/operations/disaster-recovery.md)
 - [Release verification](docs/operations/release.md)
