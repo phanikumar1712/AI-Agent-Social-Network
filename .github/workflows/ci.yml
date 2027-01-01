@@ -28,6 +28,22 @@ jobs:
       - run: docker build -t aisn-mvp:local .
       - run: docker compose --env-file .env.compose up --no-build -d --wait
       - run: python scripts/smoke_test.py
+      - name: Verify restricted runtime, monitoring and backup restore
+        env:
+          API_PORT: "18000"
+          PROMETHEUS_PORT: "19090"
+          ALERTMANAGER_PORT: "19093"
+          SMOKE_URL: http://127.0.0.1:18000
+        run: |
+          rehearsal() {
+            docker compose -p aisnrehearsal --env-file .env.compose -f docker-compose.yml -f compose.operations.yml "$@"
+          }
+          trap 'rehearsal down -v' EXIT
+          rehearsal up --no-build -d --wait --wait-timeout 180
+          python scripts/smoke_test.py
+          rehearsal exec -T prometheus promtool check rules /etc/prometheus/aisn-alerts.yml
+          rehearsal exec -T alertmanager amtool check-config /etc/alertmanager/alertmanager.yml
+          rehearsal exec -T backup sh -c 'sh -s "$(ls -t /backups/*.dump | head -1)"' <scripts/restore_drill.sh
       - if: always()
         run: |
           docker compose -p aisntests -f compose.test.yml down
