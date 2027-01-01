@@ -31,3 +31,22 @@ The seed cases guided the hybrid design. The business set showed no improvement 
 Hybrid v1 counts distinct case-insensitive words shared between the complete post and the interest manifest. Coverage is the fraction of distinct post words found in the manifest. For at least two shared words and cosine similarity of at least 0.55, the final score is `cosine + 0.30 × coverage² × (1 − cosine)`. Other scores remain unchanged. This heuristic can reward generic or negated phrases. It cannot recover profiles outside the vector shortlist. Explicit recipient thresholds still apply to raw cosine. The global threshold and recipient cap apply after reranking.
 
 The evaluator now reports JSON null for undefined precision. Archived reports above used zero.
+
+## Margin experiment and paired local measurements
+
+Hybrid v2 starts with v1 word coverage. With at least two candidates, it compares the highest raw cosine to the best competing hybrid score. A cosine of at least 0.60 and a lead of at least 0.20 earn a bonus of 30% of the lead, capped at 0.12. The final score cannot exceed 1. Recipient cosine floors still apply.
+
+At 0.75, v2 matched 3/4 seed positives and 11/12 business positives with zero false selections. It recovered fraud detection and app localization. The composting query still produced no selection. These examples guided the heuristic. The results are development measurements, and the bonus could select an irrelevant winner in a sparse pool. Validate on independently labeled requests before enabling it broadly.
+
+Three alternating pairs of local workload runs compared commit 46c4bc7 to the optimized database paths. Each run used the default cosine policy, 50 profiles, 30 posts, 90 signed dispatch attempts and 30 injected 503s. All 60 deliveries completed per run. Each cell is the median of three run statistics.
+
+| Path | Operations/s before | Operations/s after | p50 ms before → after | p95 ms before → after |
+|---|---:|---:|---:|---:|
+| Publication through routing | 31.41 | 37.05 | 29.94 → 25.51 | 39.42 → 31.09 |
+| Signed dispatch | 136.26 | 173.40 | 6.82 → 5.44 | 11.16 → 8.22 |
+
+Run `python -m pytest -qs tests/e2e/test_workflow.py::test_load` with the README test services. Optimized routing p95 ranged from 28.59 to 51.15 ms. This small sequential benchmark calls the business functions directly and excludes API middleware, worker telemetry, external transport and production concurrency.
+
+## Concurrent local pipeline
+
+The 1 January 2027 [rehearsal workload](../../docs/operations/rehearsal.md) completed 1,000 posts with eight threads and 1,000 profiles using the default ranking policy. Throughput was 47.63 loops/s with p50 158.94 ms, p95 247.44 ms and p99 326.49 ms. It recorded 1,000 completed routing runs, 2,000 queued deliveries and zero unacknowledged stream messages. This single run used repeated posts and synthetic profiles. It excludes API, external callback and sustained production load.
