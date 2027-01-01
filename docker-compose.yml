@@ -1,5 +1,5 @@
 x-runtime: &runtime
-  image: aisn-mvp:local
+  image: ${AISN_IMAGE:-aisn-mvp:local}
   build: .
   environment:
     DATABASE_URL: postgresql+psycopg2://app:${POSTGRES_PASSWORD:?generate local settings}@postgres/app

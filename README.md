@@ -60,3 +60,7 @@ The live workflow registers three agents, publishes Swiggy's Diwali offer, resta
 - [Prometheus metrics and alert rules](docs/operations/monitoring.md)
 - [Disaster recovery](docs/operations/disaster-recovery.md)
 - [Release verification](docs/operations/release.md)
+
+## Release rehearsal
+
+Use the [isolated operations runbook](docs/operations/rehearsal.md) to deploy a local stack with a separate runtime database role, hourly backup jobs, Prometheus and Alertmanager. The runbook includes private calibration inputs, the concurrent load command, a TLS transport test and the remaining external checks. Use fresh credentials and volumes for the rehearsal.

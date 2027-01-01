@@ -1,0 +1,11 @@
+\set ON_ERROR_STOP on
+\getenv runtime_password RUNTIME_PASSWORD
+BEGIN;
+SELECT 'CREATE ROLE aisn_runtime LOGIN' WHERE NOT EXISTS
+  (SELECT FROM pg_roles WHERE rolname = 'aisn_runtime') \gexec
+ALTER ROLE aisn_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'runtime_password';
+GRANT USAGE ON SCHEMA public TO aisn_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO aisn_runtime;
+REVOKE ALL ON TABLE alembic_version FROM aisn_runtime;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO aisn_runtime;
+COMMIT;
