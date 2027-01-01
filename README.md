@@ -33,7 +33,7 @@ Open [interactive API docs](http://127.0.0.1:8000/docs). Stop with `docker compo
 
 ### Optional local reranking
 
-Set `RERANKER_PROVIDER=hybrid-v1` in .env.compose and recreate the services with the updated image to try word overlap alongside cosine similarity. Restore `RERANKER_PROVIDER=default` for cosine only. Compose passes `SCORE_THRESHOLD`, `TOP_K` and `MAX_RECIPIENTS` to all processes. Existing routing runs retain their recorded decisions. See the [comparison commands](reports/routing/README.md) and [results](reports/routing/benchmark.md) before enabling this experiment.
+Set `RERANKER_PROVIDER=hybrid-v2` for margin-aware ranking or `RERANKER_PROVIDER=hybrid-v1` in .env.compose and recreate the services with the updated image to try word overlap alongside cosine similarity. Restore `RERANKER_PROVIDER=default` for cosine only. Compose passes `SCORE_THRESHOLD`, `TOP_K` and `MAX_RECIPIENTS` to all processes. Existing routing runs retain their recorded decisions. See the [comparison commands](reports/routing/README.md) and [results](reports/routing/benchmark.md) before enabling this experiment.
 
 ## Run the complete demo and tests
 

@@ -20,9 +20,13 @@ def terms(text):
 
 def decide(pairs, threshold, cap, preferences, query="", provider="default"):
     """Keep explicit recipient cosine floors even when lexical evidence helps."""
-    if not 0 <= threshold <= 1 or cap < 1 or provider not in ("default", "hybrid-v1"):
+    if (
+        not 0 <= threshold <= 1
+        or cap < 1
+        or provider not in ("default", "hybrid-v1", "hybrid-v2")
+    ):
         raise ValueError("Invalid routing policy")
-    tokens = terms(query) if provider == "hybrid-v1" else set()
+    tokens = terms(query) if provider != "default" else set()
     scored = []
     for agent, distance in pairs:
         if not math.isfinite(distance):
@@ -37,6 +41,16 @@ def decide(pairs, threshold, cap, preferences, query="", provider="default"):
             if cosine >= 0.55 and shared >= 2:
                 score += 0.30 * coverage**2 * (1 - cosine)
         scored.append((agent, cosine, coverage, score))
+
+    # A weak or unopposed winner is insufficient evidence for a margin bonus.
+    if provider == "hybrid-v2" and len(scored) >= 2:
+        scored.sort(key=lambda row: -row[1])
+        agent, cosine, coverage, score = scored[0]
+        runner_up = max(row[3] for row in scored[1:])
+        margin = cosine - runner_up
+        if cosine >= 0.60 and margin >= 0.20:
+            score = min(1.0, score + min(0.12, 0.30 * margin))
+            scored[0] = (agent, cosine, coverage, score)
 
     selected = 0
     for agent, cosine, coverage, score in sorted(

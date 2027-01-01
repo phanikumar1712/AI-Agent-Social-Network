@@ -85,7 +85,7 @@ def evaluate_dataset(dataset_path, threshold=None, provider=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset", choices=["seed", "business"], default="seed")
-    parser.add_argument("--provider", choices=["default", "hybrid-v1"])
+    parser.add_argument("--provider", choices=["default", "hybrid-v1", "hybrid-v2"])
     parser.add_argument("--threshold", type=float)
     args = parser.parse_args()
     filename = (

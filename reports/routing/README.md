@@ -10,6 +10,7 @@ Compare the same labeled business cases across settings with the following comma
 python -m scripts.evaluate_routing --dataset business --provider default --threshold 0.75
 python -m scripts.evaluate_routing --dataset business --provider default --threshold 0.65
 python -m scripts.evaluate_routing --dataset business --provider hybrid-v1 --threshold 0.75
+python -m scripts.evaluate_routing --dataset business --provider hybrid-v2 --threshold 0.75
 ```
 
 The live test suite checks the hybrid results against the default using the real model. The evaluator applies the vector shortlist before reranking and records both missed positives and false selections through the per-query results and aggregate counts.

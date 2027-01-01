@@ -120,7 +120,7 @@ def run(role):
     not os.getenv("TEST_DATABASE_URL") or not os.getenv("TEST_REDIS_URL"),
     reason="Requires isolated PostgreSQL and Redis",
 )
-@pytest.mark.parametrize("provider", ["default", "hybrid-v1"])
+@pytest.mark.parametrize("provider", ["default", "hybrid-v1", "hybrid-v2"])
 def test_workflow(stack, tmp_path, monkeypatch, provider):
     monkeypatch.setenv("RERANKER_PROVIDER", provider)
     broker, stream = stack
@@ -194,7 +194,7 @@ def test_workflow(stack, tmp_path, monkeypatch, provider):
             selected = session.scalar(
                 select(RoutingLog).where(RoutingLog.target_agent_id == phonepe)
             )
-            if provider == "hybrid-v1":
+            if provider != "default":
                 assert routing_run.reranker_model == provider
                 assert selected.lexical_score > 0
                 assert (
@@ -256,3 +256,6 @@ def test_real_model_routing_quality(offline_model, monkeypatch):
         hybrid = evaluate_dataset(path, 0.75, "hybrid-v1")
         assert hybrid["hits"] >= max(minimum_hits, baseline["hits"])
         assert hybrid["false_positives"] == 0
+        v2 = evaluate_dataset(path, 0.75, "hybrid-v2")
+        assert v2["hits"] >= max(hybrid["hits"], 11 if "business" in filename else 3)
+        assert v2["false_positives"] == 0

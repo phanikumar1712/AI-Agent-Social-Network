@@ -60,3 +60,24 @@ def test_unselected_precision_is_undefined(monkeypatch):
     assert report["positives"] == 12
     assert report["total_cases"] == 14
     assert all(len(row["scores"]) == 1 for row in report["results"])
+
+
+@pytest.mark.parametrize(
+    "scores,selected",
+    [
+        ([0.65, 0.22], True),
+        ([0.65], False),
+        ([0.65, 0.61], False),
+        ([0.59, 0.10], False),
+    ],
+)
+def test_v2_requires_separation_and_semantic_support(scores, selected):
+    pairs = [
+        (Agent(id=str(i), interest_manifest="paraphrase"), 1 - score)
+        for i, score in enumerate(scores)
+    ]
+    result = list(decide(reversed(pairs), 0.75, 1, {}, "semantic match", "hybrid-v2"))
+    assert result[0].agent.id == "0"
+    assert (result[0].state == "selected") is selected
+    strict = list(decide(pairs, 0.75, 1, {"0": 0.7}, "semantic match", "hybrid-v2"))
+    assert strict[0].state == "below_threshold"
