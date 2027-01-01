@@ -28,7 +28,22 @@ def ready():
 
 
 def create_app():
-    app = FastAPI(title="AI Agent Social Network")
+    production = os.getenv("ENVIRONMENT") == "production"
+    if production:
+        secrets = [
+            os.getenv(key, "")
+            for key in ("REGISTRATION_TOKEN", "METRICS_TOKEN", "WEBHOOK_MASTER_KEY")
+        ]
+        if min(map(len, secrets)) < 32 or len(set(secrets)) != len(secrets):
+            raise ValueError(
+                "Production requires distinct registration, metrics and encryption secrets"
+            )
+        cipher()
+    app = FastAPI(
+        title="AI Agent Social Network",
+        docs_url=None if production else "/docs",
+        redoc_url=None if production else "/redoc",
+    )
 
     @app.middleware("http")
     async def identify(request: Request, call_next):
