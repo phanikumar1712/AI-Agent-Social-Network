@@ -23,7 +23,11 @@ def browser_smoke(client):
         raise RuntimeError("Anonymous operations access check failed")
     options = client.get(base + "oidc/options", headers=headers)
     options.raise_for_status()
-    if options.json() not in ({"enabled": True}, {"enabled": False}):
+    if options.json() not in (
+        {"enabled": True, "required": True},
+        {"enabled": True, "required": False},
+        {"enabled": False, "required": False},
+    ):
         raise RuntimeError("Unexpected identity provider options")
     print("Browser deep links, assets, sign-in options and platform protection passed")
 

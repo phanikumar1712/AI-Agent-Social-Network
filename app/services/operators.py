@@ -14,6 +14,13 @@ SESSION_SECONDS = 28800
 INVITE_SECONDS = 600
 
 
+def organization_required():
+    value = os.getenv("OIDC_REQUIRED", "false").strip().lower()
+    if value not in {"true", "false"}:
+        raise ValueError("OIDC_REQUIRED must be true or false")
+    return value == "true"
+
+
 def store():
     return Redis.from_url(
         os.environ["REDIS_URL"],
@@ -47,6 +54,10 @@ def grant_data(operator, agents, operations, **extra):
 
 
 def issue(client, operator, agents, *, operations=False):
+    if organization_required():
+        raise ValueError(
+            "Invitations disabled. Assign an organization subject instead."
+        )
     code = token_urlsafe(32)
     grant = grant_data(operator, agents, operations)
     with client.pipeline() as tx:

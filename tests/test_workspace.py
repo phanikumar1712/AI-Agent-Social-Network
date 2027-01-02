@@ -178,3 +178,16 @@ def test_platform_only_telemetry(client, operator, monkeypatch):
     result = client.get(url).json()
     assert result["queues"] is None and result["dead_letters"] is None
     assert result["workers"]["routing"] == 42
+
+
+def test_organization_only_mode_disables_invitation_sessions(
+    client, operator, monkeypatch
+):
+    server, a, _ = operator
+    signin(client, server, a, [])
+    code = issue(server, "other", {a: []})
+    monkeypatch.setenv("OIDC_REQUIRED", "true")
+    assert client.get(base + "/session").status_code == 401
+    assert client.post(base + "/login", json={"code": code}).status_code == 403
+    with pytest.raises(ValueError, match="Invitations disabled"):
+        issue(server, "third", {a: []})

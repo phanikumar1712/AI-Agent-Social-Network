@@ -42,19 +42,11 @@ export type Scope = {
 function OrganizationLogin() {
   const [params] = useSearchParams();
   const outcome = params.get("organization");
-  const enabled = useQuery({
-    queryKey: ["login-options"],
-    queryFn: ({ signal }) =>
-      api<{ enabled: boolean }>("workspace/oidc/options", { signal }),
-  });
   const start = useMutation({
     mutationFn: () =>
       api<{ url: string }>("workspace/oidc/start", { method: "POST" }),
     onSuccess: ({ url }) => window.location.assign(url),
   });
-  if (enabled.error)
-    return <Problem error={enabled.error} retry={() => enabled.refetch()} />;
-  if (!enabled.data?.enabled) return null;
   return (
     <>
       {outcome === "failed" && (
@@ -77,11 +69,18 @@ function OrganizationLogin() {
         Continue with your organization
       </button>
       {start.error && <Problem error={start.error} />}
-      <h2>Use an invitation</h2>
     </>
   );
 }
 function Login() {
+  const options = useQuery({
+    queryKey: ["login-options"],
+    queryFn: ({ signal }) =>
+      api<{ enabled: boolean; required: boolean }>("workspace/oidc/options", {
+        signal,
+      }),
+  });
+
   const cache = useQueryClient();
   const login = useMutation({
     mutationFn: (code: string) =>
@@ -97,38 +96,52 @@ function Login() {
       <article>
         <title>Operator sign-in · Relay</title>
         <h1>Operator sign-in</h1>
-        <OrganizationLogin />
-        <p>
-          Enter the single-use invitation from your administrator. Invitations
-          expire after ten minutes.
-        </p>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            login.mutate(
-              String(new FormData(e.currentTarget).get("code")).trim(),
-            );
-          }}
-        >
-          <label>
-            Invitation code
-            <input
-              required
-              name="code"
-              type="password"
-              autoComplete="one-time-code"
-            />
-          </label>
-          {login.error &&
-            (login.error instanceof Failure && login.error.status === 401 ? (
-              <p role="alert">Invalid or expired invitation.</p>
-            ) : (
-              <Problem error={login.error} />
-            ))}
-          <button type="submit" className="button" disabled={login.isPending}>
-            Sign in
-          </button>
-        </form>
+        {options.error && (
+          <Problem error={options.error} retry={() => options.refetch()} />
+        )}
+        {options.isPending && <p role="status">Checking sign-in options…</p>}
+        {options.data?.enabled && <OrganizationLogin />}
+        {options.data && !options.data.required && (
+          <>
+            {options.data.enabled && <h2>Use an invitation</h2>}
+            <p>
+              Enter the single-use invitation from your administrator.
+              Invitations expire after ten minutes.
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                login.mutate(
+                  String(new FormData(e.currentTarget).get("code")).trim(),
+                );
+              }}
+            >
+              <label>
+                Invitation code
+                <input
+                  required
+                  name="code"
+                  type="password"
+                  autoComplete="one-time-code"
+                />
+              </label>
+              {login.error &&
+                (login.error instanceof Failure &&
+                login.error.status === 401 ? (
+                  <p role="alert">Invalid or expired invitation.</p>
+                ) : (
+                  <Problem error={login.error} />
+                ))}
+              <button
+                type="submit"
+                className="button"
+                disabled={login.isPending}
+              >
+                Sign in
+              </button>
+            </form>
+          </>
+        )}
       </article>
     </section>
   );

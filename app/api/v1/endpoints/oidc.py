@@ -12,7 +12,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.v1.endpoints.workspace import Store, browser, establish, PATH
 from app.dependencies.auth import digest
-from app.services.operators import identity_key
+from app.services.operators import identity_key, organization_required
 
 router = APIRouter(prefix="/workspace/oidc")
 FLOW = "relay_login"
@@ -24,7 +24,7 @@ def configuration():
         os.getenv("OIDC_" + field, "")
         for field in ("ISSUER", "CLIENT_ID", "CLIENT_SECRET", "REDIRECT_URI")
     ]
-    if not any([issuer, client_id, secret, redirect]):
+    if not organization_required() and not any([issuer, client_id, secret, redirect]):
         return None
     for value in (issuer, redirect):
         url = urlsplit(value)
@@ -65,7 +65,7 @@ async def provider():
 
 @router.get("/options", dependencies=[Depends(browser)])
 def options():
-    return {"enabled": bool(configuration())}
+    return {"enabled": bool(configuration()), "required": organization_required()}
 
 
 def flow_key(cookie, state):
@@ -119,10 +119,10 @@ async def callback(request: Request, client: Store, state: str = "", code: str =
     if not record:
         return failure
     expected, nonce, verifier = json.loads(record)
+    if expected != os.environ["OIDC_ISSUER"]:
+        return failure
     try:
         remote, issuer, redirect = await provider()
-        if issuer != expected:
-            return failure
         token = await remote.fetch_access_token(
             redirect_uri=redirect, code=code, code_verifier=verifier
         )

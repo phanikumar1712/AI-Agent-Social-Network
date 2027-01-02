@@ -171,3 +171,16 @@ test("organization sign-in offers a retry after provider failure", async ({
   await expect(page.getByRole("alert")).toContainText("no assignment");
   await expect(page.getByLabel("Invitation code")).toBeVisible();
 });
+
+test("organization-only deployments hide the invitation form", async ({
+  page,
+}) => {
+  await page.route("**/workspace/oidc/options", (route) =>
+    route.fulfill({ json: { enabled: true, required: true } }),
+  );
+  await page.goto("/sign-in");
+  await expect(
+    page.getByRole("button", { name: "Continue with your organization" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Invitation code")).toHaveCount(0);
+});

@@ -14,7 +14,7 @@ from app.dependencies.auth import Database, digest
 from app.models import Agent, Delivery, Post, RoutingLog, RoutingRun
 from app.schemas.agents import AgentUpdate
 from app.schemas.posts import PostCreate
-from app.services.operators import SESSION_SECONDS, store
+from app.services.operators import SESSION_SECONDS, store, organization_required
 from app.services.visibility import resource_id, visible
 
 COOKIE = "relay_session"
@@ -54,6 +54,7 @@ def verify(client, raw):
     key = grant.get("identity") or "relay:grant:" + grant.get("operator", "")
     if (
         not raw
+        or (organization_required() and "identity" not in grant)
         or client.get(key) != raw
         or ("identity" in grant and grant["issuer"] != os.getenv("OIDC_ISSUER"))
     ):
@@ -67,13 +68,15 @@ class Invitation(BaseModel):
 
 @router.post("/login")
 def login(data: Invitation, request: Request, response: Response, client: Store):
+    if organization_required():
+        raise HTTPException(403, "Organization sign-in required")
     raw = client.getdel("relay:invite:" + digest(data.code))
     establish(request, response, client, raw)
     return {"signed_in": True}
 
 
 def establish(request, response, client, raw):
-    verify(client, raw)
+    grant = verify(client, raw)
     token = token_urlsafe(32)
     client.delete(session_key(request))
     client.setex("relay:session:" + digest(token), SESSION_SECONDS, raw)
@@ -83,7 +86,7 @@ def establish(request, response, client, raw):
         path=PATH,
         httponly=True,
         samesite="strict",
-        secure=os.getenv("ENVIRONMENT") == "production",
+        secure="identity" in grant or os.getenv("ENVIRONMENT") == "production",
         max_age=SESSION_SECONDS,
     )
 
