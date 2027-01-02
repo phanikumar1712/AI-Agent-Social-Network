@@ -30,3 +30,14 @@ def test_mixed_dns(monkeypatch):
     )
     with pytest.raises(HTTPException):
         resolve("https://example.com")
+
+
+def test_public_dns_preserves_hostname_and_pins_first_address(monkeypatch):
+    def lookup(host, port, *, type):
+        assert (host, port, type) == ("hooks.example", 443, socket.SOCK_STREAM)
+        return [(None, None, None, None, (ip, port)) for ip in ("1.1.1.1", "8.8.8.8")]
+
+    monkeypatch.setattr(socket, "getaddrinfo", lookup)
+    parsed, address = resolve("https://hooks.example/events")
+    assert parsed.hostname == "hooks.example"
+    assert address == "1.1.1.1"

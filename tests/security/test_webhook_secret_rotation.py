@@ -21,16 +21,19 @@ def test_webhook_secret_rotation_rotate_secret() -> None:
     assert result is False  # Dev mode returns False
 
 
-def test_webhook_secret_rotation_only_delivery_can_retrieve() -> None:
-    """Test that only delivery service can retrieve secret material."""
+def test_rotation_replaces_only_the_selected_secret():
+    from app.integrations.secret_store import SecretStore
     from app.services.secret_service import SecretService
-    
-    service = SecretService()
-    # Retrieval should not expose secrets in logs
-    # (verified by test structure - no secret values in test assertions)
-    secret = service.get_secret("any-key")
-    # Should return None or a value, but not crash
-    assert secret is None or isinstance(secret, str)
+
+    store = SecretStore()
+    service = SecretService(store)
+    assert not store.has("first")
+    assert service.rotate_secret("first", "old")
+    assert service.rotate_secret("second", "independent")
+    assert store.has("first")
+    assert service.rotate_secret("first", "new")
+    assert service.get_secret("first") == "new"
+    assert service.get_secret("second") == "independent"
 
 
 def test_webhook_secret_rotation_revoked_keys_cannot_sign() -> None:
