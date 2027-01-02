@@ -95,7 +95,7 @@ def test_scope(client, operator):
 
 
 def test_recipient_history_and_owner_counts(client, operator, db):
-    from app.models import Delivery, DeliveryAttempt, RoutingRun, RoutingLog
+    from app.models import Delivery, DeliveryAttempt, RoutingRun, RoutingLog, Post
 
     server, a, b = operator
     signin(client, server, a, ["publish"])
@@ -140,7 +140,12 @@ def test_recipient_history_and_owner_counts(client, operator, db):
     assert client.get(f"{base}/{a}/inbox/{delivery.id}").status_code == 403
     signin(client, server, b, [])
     inbox = f"{base}/{b}/inbox"
-    assert len(client.get(inbox + "?state=completed").json()) == 1
+    matches = client.get(inbox + "?state=completed").json()
+    assert len(matches) == 1
+    assert matches[0]["title"] == "Shipping"
+    db.get(Post, post).status = "held"
+    db.commit()
+    assert client.get(inbox).json()[0]["title"] is None
     attempts = client.get(inbox + "/" + delivery.id)
     assert len(attempts.json()["attempts"]) == 2
     assert "private URL" not in attempts.text

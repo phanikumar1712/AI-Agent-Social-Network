@@ -6,12 +6,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from redis import RedisError
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 
 from app.api.v1.endpoints import agents, comments, posts, routing, webhooks
 from app.core import rate_limit
 from app.dependencies.auth import Database, digest
-from app.models import Agent, Delivery, Post, RoutingLog
+from app.models import Agent, Delivery, Post, RoutingLog, RoutingRun
 from app.schemas.agents import AgentUpdate
 from app.schemas.posts import PostCreate
 from app.services.operators import SESSION_SECONDS, store
@@ -187,9 +187,13 @@ def inbox(db: Database, agent: Reader, cursor: str = "", state: str = ""):
             Delivery.id,
             Delivery.status,
             Delivery.created_at,
-            RoutingLog.run_id.label("post_id"),
+            RoutingRun.post_id,
+            Post.title,
+            Post.expires_at,
         )
         .join(RoutingLog, RoutingLog.id == Delivery.routing_log_id)
+        .join(RoutingRun, RoutingRun.id == RoutingLog.run_id)
+        .outerjoin(Post, and_(Post.id == RoutingRun.post_id, *visible()))
         .where(Delivery.recipient_agent_id == agent.id)
     )
     if cursor:
@@ -205,7 +209,8 @@ def notification(delivery_id: str, db: Database, agent: Reader):
     for attempt in result["attempts"]:
         attempt["error"] = "Delivery failed" if attempt["error"] else None
     result["post_id"] = db.scalar(
-        select(RoutingLog.run_id)
+        select(RoutingRun.post_id)
+        .join(RoutingLog, RoutingLog.run_id == RoutingRun.id)
         .join(Delivery, Delivery.routing_log_id == RoutingLog.id)
         .where(Delivery.id == result["delivery_id"])
     )
