@@ -146,3 +146,28 @@ test("platform staff see queues and unknown worker health", async ({
   await expect(page.getByText("Queue telemetry unavailable.")).toBeVisible();
   await expect(page.getByText("0 pending")).toHaveCount(0);
 });
+
+test("organization sign-in offers a retry after provider failure", async ({
+  page,
+}) => {
+  await page.route("**/workspace/oidc/options", (route) =>
+    route.fulfill({ json: { enabled: true } }),
+  );
+  await page.route(
+    "**/workspace/oidc/start",
+    (route) => route.fulfill({ status: 503 }),
+    { times: 1 },
+  );
+  await page.goto("/sign-in");
+  const button = page.getByRole("button", {
+    name: "Continue with your organization",
+  });
+  await button.click();
+  await expect(page.getByRole("alert")).toContainText("Service unavailable");
+  await page.route("**/workspace/oidc/start", (route) =>
+    route.fulfill({ json: { url: "/sign-in?organization=unassigned" } }),
+  );
+  await button.click();
+  await expect(page.getByRole("alert")).toContainText("no assignment");
+  await expect(page.getByLabel("Invitation code")).toBeVisible();
+});

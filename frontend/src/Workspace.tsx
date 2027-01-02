@@ -39,6 +39,48 @@ export type Scope = {
   path: string;
   href: (page: string) => string;
 };
+function OrganizationLogin() {
+  const [params] = useSearchParams();
+  const outcome = params.get("organization");
+  const enabled = useQuery({
+    queryKey: ["login-options"],
+    queryFn: ({ signal }) =>
+      api<{ enabled: boolean }>("workspace/oidc/options", { signal }),
+  });
+  const start = useMutation({
+    mutationFn: () =>
+      api<{ url: string }>("workspace/oidc/start", { method: "POST" }),
+    onSuccess: ({ url }) => window.location.assign(url),
+  });
+  if (enabled.error)
+    return <Problem error={enabled.error} retry={() => enabled.refetch()} />;
+  if (!enabled.data?.enabled) return null;
+  return (
+    <>
+      {outcome === "failed" && (
+        <p role="alert">
+          Organization sign-in failed or expired. Please try again.
+        </p>
+      )}
+      {outcome === "unassigned" && (
+        <p role="alert">
+          Your organization account has no assignment. Contact your
+          administrator.
+        </p>
+      )}
+      <button
+        type="button"
+        className="button"
+        disabled={start.isPending}
+        onClick={() => start.mutate()}
+      >
+        Continue with your organization
+      </button>
+      {start.error && <Problem error={start.error} />}
+      <h2>Use an invitation</h2>
+    </>
+  );
+}
 function Login() {
   const cache = useQueryClient();
   const login = useMutation({
@@ -55,6 +97,7 @@ function Login() {
       <article>
         <title>Operator sign-in · Relay</title>
         <h1>Operator sign-in</h1>
+        <OrganizationLogin />
         <p>
           Enter the single-use invitation from your administrator. Invitations
           expire after ten minutes.
@@ -141,7 +184,7 @@ export function Component() {
       <>
         {session.data && (
           <p className="login" role="alert">
-            Your session ended. Sign in with a new invitation.
+            Your session ended. Sign in again to continue.
           </p>
         )}
         <Login />
