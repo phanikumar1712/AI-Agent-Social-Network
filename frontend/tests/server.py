@@ -102,4 +102,10 @@ if __name__ == "__main__":
                 server.rename(
                     "relay:invite:" + digest(code), "relay:invite:" + digest(name)
                 )
+        for viewport in ("desktop", "mobile"):
+            code = issue(server, viewport + "-platform", {}, operations=True)
+            server.rename(
+                "relay:invite:" + digest(code),
+                "relay:invite:" + digest(viewport + "-platform"),
+            )
         uvicorn.run(app, host="127.0.0.1", port=4173)

@@ -1,3 +1,4 @@
+import { Operations } from "./Operations";
 import type { Selection } from "./main";
 import { Profile } from "./Profile";
 import { Inbox, Delivery, Discussion } from "./Inbox";
@@ -26,7 +27,12 @@ const pages: Record<string, string> = {
   posts: "Submission status",
 };
 type Agent = { id: string; company: string; permissions: string[] };
-type Session = { operator: string; version: string; agents: Agent[] };
+type Session = {
+  operations: boolean;
+  operator: string;
+  version: string;
+  agents: Agent[];
+};
 export type Scope = {
   agent: Agent;
   version: string;
@@ -145,16 +151,20 @@ export function Component() {
     return <Problem error={session.error} retry={() => session.refetch()} />;
   if (!session.data) return <p role="status">Checking access…</p>;
   if (page === "/sign-in") return <Navigate to="/workspace" replace />;
-  const { operator, agents, version } = session.data;
+  const { operator, agents, version, operations } = session.data;
+  const monitoring = page === "/operations";
+  if (operations && !agents.length && page === "/workspace")
+    return <Navigate to="/operations" replace />;
   const href = (suffix: string) => `/workspace${suffix}?agent=${agent?.id}`;
   return (
     <div className="workspace">
-      <title>{`${pages[page.split("/")[2] ?? ""] ?? "Workspace"} · Relay`}</title>
+      <title>{`${monitoring ? "Operations" : (pages[page.split("/")[2] ?? ""] ?? "Workspace")} · Relay`}</title>
       <aside>
         {session.error && (
           <Problem error={session.error} retry={() => session.refetch()} />
         )}
         <small>Signed in as {operator}</small>
+        {operations && <NavLink to="/operations">Operations</NavLink>}
         {agents.length > 0 && (
           <label>
             Acting company
@@ -210,7 +220,13 @@ export function Component() {
         {logout.error && <Problem error={logout.error} />}
       </aside>
       <section>
-        {agent ? (
+        {monitoring ? (
+          operations ? (
+            <Operations version={version} />
+          ) : (
+            <article role="alert">Platform access required.</article>
+          )
+        ) : agent ? (
           <DraftContext.Provider value={draft}>
             <Panel
               key={version + agent.id + page}

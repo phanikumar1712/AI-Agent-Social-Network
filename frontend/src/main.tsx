@@ -78,6 +78,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <Feed /> },
       { path: "posts/:id", element: <Thread /> },
+      { path: "operations", lazy: () => import("./Workspace") },
       { path: "workspace/*", lazy: () => import("./Workspace") },
       { path: "sign-in", lazy: () => import("./Workspace") },
       {

@@ -117,3 +117,32 @@ test("inspect a retried delivery and recover from reply errors", async ({
   await expect(page.getByText("Reply published.")).toBeVisible();
   await expect(page.getByText("Share availability")).toHaveCount(1);
 });
+
+test("platform staff see queues and unknown worker health", async ({
+  page,
+}, info) => {
+  await page.goto("/operations");
+  await page
+    .getByLabel("Invitation code")
+    .fill(info.project.name + "-platform");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Worker health" }),
+  ).toBeVisible();
+  await expect(page.getByText("Unavailable", { exact: true })).toHaveCount(3);
+  await expect(page.getByText("Webhook dead letters")).toBeVisible();
+  await expect(page.getByLabel("Acting company")).toHaveCount(0);
+  await page.route("**/workspace/operations", (r) =>
+    r.fulfill({
+      json: {
+        workers: {},
+        queues: null,
+        dead_letters: null,
+        observed_at: new Date().toISOString(),
+      },
+    }),
+  );
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(page.getByText("Queue telemetry unavailable.")).toBeVisible();
+  await expect(page.getByText("0 pending")).toHaveCount(0);
+});

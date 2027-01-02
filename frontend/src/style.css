@@ -352,3 +352,21 @@ main:focus-visible {
   outline-offset: 4px;
   border-radius: 8px;
 }
+.heartbeat {
+  justify-content: space-between;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.healthy,
+.late {
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: #eef5f1;
+  color: #095749;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.late {
+  background: #fff0df;
+  color: #863e09;
+}
