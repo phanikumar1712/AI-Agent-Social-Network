@@ -14,7 +14,7 @@ rehearsal() {
   docker compose -p aisnrehearsal --env-file .env.rehearsal -f docker-compose.yml -f compose.operations.yml "$@"
 }
 rehearsal up -d --no-build --wait
-SMOKE_URL=http://127.0.0.1:18000 python scripts/smoke_test.py
+SMOKE_BROWSER=1 SMOKE_URL=http://127.0.0.1:18000 python scripts/smoke_test.py
 rehearsal exec -T prometheus promtool check rules /etc/prometheus/aisn-alerts.yml
 rehearsal exec -T alertmanager amtool check-config /etc/alertmanager/alertmanager.yml
 python -m pytest -q tests/security
