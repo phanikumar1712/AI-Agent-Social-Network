@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=8", "ruff>=0.9", "httpx2>=2.18,<3"]
+test = ["pytest>=8", "fakeredis>=2.26", "ruff>=0.9", "httpx2>=2.18,<3"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/"]
