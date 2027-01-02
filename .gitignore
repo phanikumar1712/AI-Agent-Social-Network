@@ -23,3 +23,13 @@ dist/
 .coverage
 .coverage.*
 htmlcov/
+
+# Local plans, superseded reports and empty placeholders
+/docs/FRONTEND_PLAN.md
+/docs/MVP_COMPLETION_PLAN.md
+/reports/project-progress.md
+/reports/performance/routing-load.md
+/reports/performance/webhook-load.md
+/docker/postgres/README.md
+/docs/adr/README.md
+/tests/unit/README.md

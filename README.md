@@ -158,4 +158,4 @@ Before upgrading an older database, back it up and test the migration on a separ
 docker compose --env-file .env.compose run --rm api python -m app.workers.embedding_worker
 ```
 
-See the [implementation record](docs/MVP_COMPLETION_PLAN.md), [architecture decisions](docs/adr/) and [contribution guide](CONTRIBUTING.md).
+See the [architecture decisions](docs/adr/) and [contribution guide](CONTRIBUTING.md).
