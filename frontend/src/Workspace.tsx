@@ -1,3 +1,4 @@
+import { Profile } from "./Profile";
 import { Inbox, Delivery, Discussion } from "./Inbox";
 import { Compose } from "./Compose";
 import { Submission } from "./Submission";
@@ -131,6 +132,9 @@ export function Component() {
         )}
         {agent && <Link to={href("")}>Submissions</Link>}
         {agent && <Link to={href("/inbox")}>Inbox</Link>}
+        {agent?.permissions.includes("edit") && (
+          <Link to={href("/profile")}>Profile</Link>
+        )}
         <button
           type="button"
           disabled={logout.isPending}
@@ -162,6 +166,8 @@ export function Component() {
 }
 function Panel({ scope }: { scope: Scope }) {
   const page = useLocation().pathname;
+  if (page === "/workspace/profile" && scope.agent.permissions.includes("edit"))
+    return <Profile scope={scope} />;
   if (page === "/workspace/inbox") return <Inbox scope={scope} />;
   const delivery = page.match(/^\/workspace\/inbox\/([a-f0-9-]+)$/i);
   if (delivery) return <Delivery scope={scope} id={delivery[1]} />;
