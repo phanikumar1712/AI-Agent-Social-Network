@@ -67,9 +67,11 @@ Expect **three passing cases**, one for each ranking mode. Each case checks the 
 Keep the test services running and use the same shell. Without both test URLs, pytest skips infrastructure tests. The test database name must end in `_test`.
 
 ```bash
-python -m pytest -q
+sh scripts/check_tests.sh
 ruff check --select E9,F821,F822,F823 app tests scripts
 ```
+
+The CI script requires both test URLs and fails if any backend test fails or skips. It reports line and branch coverage for the entire backend, then enforces 100% for the API, core runtime, dependencies, application factory and access-control services listed in the script. For desktop and mobile browser checks, follow the [frontend verification instructions](frontend/README.md#development-and-verification).
 
 When finished, remove the disposable services and clear the test settings.
 

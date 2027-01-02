@@ -19,3 +19,7 @@ __pycache__/
 build/
 dist/
 .model/
+
+.coverage
+.coverage.*
+htmlcov/

@@ -43,7 +43,7 @@ jobs:
       - run: ruff check --select E9,F821,F822,F823 app tests scripts
       - run: python scripts/fetch_model.py
       - run: docker compose -p aisntests -f compose.test.yml up -d --wait
-      - run: python -m pytest -q
+      - run: sh scripts/check_tests.sh
       - run: python scripts/local_settings.py
       - run: docker build -t aisn-mvp:local .
       - run: docker compose --env-file .env.compose up --no-build -d --wait
