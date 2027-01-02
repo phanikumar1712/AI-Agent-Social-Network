@@ -1,18 +1,23 @@
-from app.core.observability import install
-from app.core.correlation import request_id
 import os
+from pathlib import Path
 from uuid import uuid4
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from redis import Redis
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy import text
-from redis import Redis
+
 from app.api.v1.router import api_router
+from app.core.correlation import request_id
 from app.core.database import engine
-from app.services.vectors import load_model
+from app.core.observability import install
 from app.services.keys import cipher
+from app.services.vectors import load_model
 
 
 def ready():
@@ -91,4 +96,16 @@ def create_app():
 
     app.include_router(api_router)
     install(app)
+    build = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+    if (build / "index.html").is_file():
+        app.mount("/assets", StaticFiles(directory=build / "assets"))
+
+        @app.get("/", include_in_schema=False)
+        @app.get("/sign-in", include_in_schema=False)
+        @app.get("/posts/{post_id}", include_in_schema=False)
+        @app.get("/workspace", include_in_schema=False)
+        @app.get("/workspace/{page:path}", include_in_schema=False)
+        def browser_app():
+            return FileResponse(build / "index.html", headers={"Cache-Control": "no-cache"})
+
     return app
