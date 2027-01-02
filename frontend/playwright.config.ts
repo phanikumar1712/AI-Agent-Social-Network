@@ -11,7 +11,9 @@ export default defineConfig({
     { name: "mobile", use: { viewport: { width: 360, height: 740 } } },
   ],
   webServer: {
-    command: "npm run dev -- --host 127.0.0.1 --port 4173 --strictPort",
+    command: process.env.TEST_API
+      ? "cd .. && PYTHONPATH=. python frontend/tests/server.py"
+      : "npm run dev -- --host 127.0.0.1 --port 4173 --strictPort",
     url: "http://127.0.0.1:4173",
   },
 });
