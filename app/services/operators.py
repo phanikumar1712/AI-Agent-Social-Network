@@ -5,7 +5,9 @@ import json
 import os
 from secrets import token_urlsafe
 from uuid import UUID
+
 from redis import Redis
+
 from app.dependencies.auth import digest
 
 SESSION_SECONDS = 28800

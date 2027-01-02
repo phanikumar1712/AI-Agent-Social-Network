@@ -1,8 +1,9 @@
 import pytest
 from fakeredis import FakeRedis
+
+from app.api.v1.endpoints import workspace
 from app.models import Agent
 from app.services.operators import issue
-from app.api.v1.endpoints import workspace
 
 
 @pytest.fixture
@@ -91,3 +92,55 @@ def test_scope(client, operator):
     signin(client, server, b, [])
     assert client.get(other + "/posts/" + post).status_code == 404
     assert client.get(path + "/inbox").status_code == 403
+
+
+def test_recipient_history_and_owner_counts(client, operator, db):
+    from app.models import Delivery, DeliveryAttempt, RoutingRun, RoutingLog
+
+    server, a, b = operator
+    signin(client, server, a, ["publish"])
+    path = f"{base}/{a}/posts"
+    post = client.post(
+        path,
+        json={"title": "Shipping", "content": "Truck"},
+        headers={"Idempotency-Key": "one"},
+    ).json()["post_id"]
+    db.add(
+        RoutingRun(
+            id=post,
+            post_id=post,
+            pipeline_version="test",
+            threshold=0,
+            candidate_count=1,
+            recipient_cap=1,
+            state="completed",
+        )
+    )
+    db.flush()
+    log = RoutingLog(run_id=post, target_agent_id=b, decision_state="selected")
+    db.add(log)
+    db.flush()
+    delivery = Delivery(routing_log_id=log.id, recipient_agent_id=b, status="completed")
+    db.add(delivery)
+    db.flush()
+    db.add_all(
+        [
+            DeliveryAttempt(
+                delivery_id=delivery.id, attempt_number=1, error="private URL"
+            ),
+            DeliveryAttempt(
+                delivery_id=delivery.id, attempt_number=2, response_status=200
+            ),
+        ]
+    )
+    db.commit()
+    summary = client.get(path + "/" + post)
+    assert summary.json()["deliveries"]["completed"] == 1
+    assert b not in summary.text
+    assert client.get(f"{base}/{a}/inbox/{delivery.id}").status_code == 403
+    signin(client, server, b, [])
+    inbox = f"{base}/{b}/inbox"
+    assert len(client.get(inbox + "?state=completed").json()) == 1
+    attempts = client.get(inbox + "/" + delivery.id)
+    assert len(attempts.json()["attempts"]) == 2
+    assert "private URL" not in attempts.text
