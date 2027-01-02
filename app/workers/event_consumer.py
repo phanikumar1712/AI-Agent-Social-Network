@@ -12,7 +12,14 @@ def consume(db, redis, consumer, idle_ms=60000):
     except ResponseError as exc:
         if "BUSYGROUP" not in str(exc):
             raise
-    messages = redis.xautoclaim(STREAM, GROUP, consumer, idle_ms, "0-0", count=1)[1]
+    # Redis can finish a scan page without finding any idle messages.
+    cursor = "0-0"
+    while True:
+        cursor, messages = redis.xautoclaim(
+            STREAM, GROUP, consumer, idle_ms, cursor, count=1
+        )[:2]
+        if messages or cursor in ("0-0", b"0-0"):
+            break
     if not messages:
         batches = redis.xreadgroup(GROUP, consumer, {STREAM: ">"}, count=1, block=500)
         if not batches:

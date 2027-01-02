@@ -50,3 +50,34 @@ def test_dead_letter(db, queued, code, count):
         assert dispatch(db, lambda *a: code)
     assert job.status == "dead_letter"
     assert not dispatch(db, lambda *a: 200)
+
+
+def test_unreadable_secret_does_not_block_next_delivery(db, queued, enroll):
+    from datetime import datetime, timezone, timedelta
+    from app.models import WebhookSecret, RoutingLog
+
+    broken, _ = queued
+    healthy, _ = enroll("healthy")
+    db.query(WebhookSecret).filter_by(
+        agent_id=broken.recipient_agent_id
+    ).one().secret_ciphertext = "damaged"
+    broken.created_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+    log = RoutingLog(
+        run_id=db.get(RoutingLog, broken.routing_log_id).run_id,
+        target_agent_id=healthy["agent_id"],
+        decision_state="selected",
+    )
+    db.add(log)
+    db.flush()
+    following = Delivery(
+        recipient_agent_id=healthy["agent_id"],
+        routing_log_id=log.id,
+        idempotency_key="following",
+    )
+    db.add(following)
+    db.commit()
+    assert dispatch(db, lambda *args: pytest.fail("must not send unsigned data"))
+    assert broken.status == "dead_letter"
+    assert db.query(DeliveryAttempt).one().error == "invalid_signing_key"
+    assert dispatch(db, lambda *args: 204)
+    assert following.status == "completed"

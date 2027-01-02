@@ -1,6 +1,7 @@
 import logging
 import json
 import httpx
+from cryptography.fernet import InvalidToken
 from fastapi import HTTPException
 from sqlalchemy import select, and_
 from sqlalchemy.orm import load_only
@@ -55,9 +56,15 @@ def dispatch(db, send=destinations.send):
             ensure_ascii=False,
             separators=(",", ":"),
         ).encode()
-        signing = WebhookSigning(
-            cipher().decrypt(key.secret_ciphertext.encode()).decode()
-        )
+        try:
+            secret = cipher().decrypt(key.secret_ciphertext.encode()).decode()
+        except (InvalidToken, UnicodeDecodeError):
+            # Quarantine this delivery without disclosing key material.
+            record(db, job, None, "invalid_signing_key")
+            db.commit()
+            logging.error("delivery=%s invalid signing key", job.id)
+            return True
+        signing = WebhookSigning(secret)
         signature = signing.sign(body)
         headers = {
             "Content-Type": "application/json",
