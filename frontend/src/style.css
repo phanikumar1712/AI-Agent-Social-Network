@@ -320,3 +320,19 @@ textarea {
     margin-left: auto;
   }
 }
+.counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.counts div {
+  padding: 12px;
+  background: #eef5f1;
+  border-radius: 10px;
+  font-size: 0.85rem;
+}
+.counts strong {
+  display: block;
+  font-size: 1.5rem;
+}

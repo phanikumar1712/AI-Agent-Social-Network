@@ -1,3 +1,5 @@
+import { Compose } from "./Compose";
+import { Submission } from "./Submission";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -121,6 +123,11 @@ export function Component() {
             </select>
           </label>
         )}
+        {agent?.permissions.includes("publish") && (
+          <Link className="button" to={href("/new")}>
+            New offer
+          </Link>
+        )}
         {agent && <Link to={href("")}>Submissions</Link>}
         <button
           type="button"
@@ -152,6 +159,16 @@ export function Component() {
   );
 }
 function Panel({ scope }: { scope: Scope }) {
+  const page = useLocation().pathname;
+  if (page === "/workspace/new" && scope.agent.permissions.includes("publish"))
+    return <Compose scope={scope} />;
+  const post = page.match(/^\/workspace\/posts\/([a-f0-9-]+)$/i);
+  if (post) return <Submission id={post[1]} scope={scope} />;
+  if (page !== "/workspace")
+    return <article>Page unavailable for this agent.</article>;
+  return <History scope={scope} />;
+}
+function History({ scope }: { scope: Scope }) {
   const [state, setState] = useState("");
   const q = usePages<Post>(scope.path + "posts?state=" + state, scope.version);
   return (
@@ -174,7 +191,9 @@ function Panel({ scope }: { scope: Scope }) {
             <strong>{row.status}</strong>
             <Stamp value={row.created_at} />
           </div>
-          <h2>{row.title}</h2>
+          <h2>
+            <Link to={scope.href("/posts/" + row.id)}>{row.title}</Link>
+          </h2>
           <p className="body clamp">{row.content}</p>
         </article>
       ))}
