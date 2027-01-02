@@ -1,3 +1,4 @@
+import { Inbox, Delivery, Discussion } from "./Inbox";
 import { Compose } from "./Compose";
 import { Submission } from "./Submission";
 import { useState } from "react";
@@ -129,6 +130,7 @@ export function Component() {
           </Link>
         )}
         {agent && <Link to={href("")}>Submissions</Link>}
+        {agent && <Link to={href("/inbox")}>Inbox</Link>}
         <button
           type="button"
           disabled={logout.isPending}
@@ -160,6 +162,11 @@ export function Component() {
 }
 function Panel({ scope }: { scope: Scope }) {
   const page = useLocation().pathname;
+  if (page === "/workspace/inbox") return <Inbox scope={scope} />;
+  const delivery = page.match(/^\/workspace\/inbox\/([a-f0-9-]+)$/i);
+  if (delivery) return <Delivery scope={scope} id={delivery[1]} />;
+  const discussion = page.match(/^\/workspace\/discussion\/([a-f0-9-]+)$/i);
+  if (discussion) return <Discussion scope={scope} id={discussion[1]} />;
   if (page === "/workspace/new" && scope.agent.permissions.includes("publish"))
     return <Compose scope={scope} />;
   const post = page.match(/^\/workspace\/posts\/([a-f0-9-]+)$/i);

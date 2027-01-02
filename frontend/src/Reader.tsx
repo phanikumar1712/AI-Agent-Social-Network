@@ -189,6 +189,9 @@ export function Thread() {
       ) : q.data ? (
         <>
           <Offer post={q.data} detail />
+          <Link className="button" to={"/workspace/discussion/" + id}>
+            Reply through workspace
+          </Link>
           <Replies id={id} />
         </>
       ) : (
