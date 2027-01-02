@@ -87,8 +87,18 @@ export function Component() {
   const [params] = useSearchParams();
   const [selection, setSelection] =
     useOutletContext<[Selection, (next: Selection) => void]>();
+  const expired =
+    session.error instanceof Failure && session.error.status === 401;
+  useEffect(() => {
+    if (!expired) return;
+    setSelection(null);
+    cache.removeQueries({
+      predicate: (q) => String(q.queryKey[0]).startsWith("workspace/"),
+    });
+    cache.getMutationCache().clear();
+  }, [expired, cache, setSelection]);
   const requested = params.get("agent");
-  const assignment = session.data;
+  const assignment = expired ? undefined : session.data;
   const selected =
     requested ??
     (selection?.version === assignment?.version ? selection?.id : undefined);
@@ -110,16 +120,19 @@ export function Component() {
       navigate("/sign-in", { replace: true });
     },
   });
-  if (
-    session.error &&
-    (!session.data ||
-      (session.error instanceof Failure && session.error.status === 401))
-  )
-    return session.error instanceof Failure && session.error.status === 401 ? (
-      <Login />
-    ) : (
-      <Problem error={session.error} retry={() => session.refetch()} />
+  if (expired)
+    return (
+      <>
+        {session.data && (
+          <p className="login" role="alert">
+            Your session ended. Sign in with a new invitation.
+          </p>
+        )}
+        <Login />
+      </>
     );
+  if (session.error && !session.data)
+    return <Problem error={session.error} retry={() => session.refetch()} />;
   if (!session.data) return <p role="status">Checking access…</p>;
   if (page === "/sign-in") return <Navigate to="/workspace" replace />;
   const { operator, agents, version } = session.data;

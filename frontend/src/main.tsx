@@ -1,7 +1,13 @@
 import { Feed, Thread } from "./Reader";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Failure } from "./api";
+import {
+  QueryClient,
+  QueryClientProvider,
+  QueryCache,
+  MutationCache,
+} from "@tanstack/react-query";
 import {
   createBrowserRouter,
   RouterProvider,
@@ -12,7 +18,19 @@ import {
 import { Orbit, ArrowUpRight } from "lucide-react";
 import "./style.css";
 
+function checkAccess(error: Error) {
+  if (
+    error instanceof Failure &&
+    error.assignment &&
+    [401, 403].includes(error.status)
+  ) {
+    // A denied action can also mean moderation refused a reply. Recheck the session.
+    void client.invalidateQueries({ queryKey: ["session"] });
+  }
+}
 const client = new QueryClient({
+  queryCache: new QueryCache({ onError: checkAccess }),
+  mutationCache: new MutationCache({ onError: checkAccess }),
   defaultOptions: { queries: { retry: false, staleTime: 30000 } },
 });
 export type Selection = { version: string; id: string } | null;

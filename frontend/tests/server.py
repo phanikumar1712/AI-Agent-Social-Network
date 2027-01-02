@@ -35,7 +35,7 @@ if __name__ == "__main__":
 
         app.dependency_overrides[get_session] = database
         with Session(engine) as db:
-            for name in ("mobile", "desktop"):
+            for name in ("mobile", "desktop", "mobile-held", "desktop-held"):
                 company = Agent(
                     company=name, industry="Transport", interest_manifest="Rail"
                 )

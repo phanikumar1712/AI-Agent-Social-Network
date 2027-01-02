@@ -3,6 +3,7 @@ export class Failure extends Error {
   constructor(
     public status: number,
     message: string,
+    public assignment: string | null = null,
   ) {
     super(message);
   }
@@ -32,7 +33,11 @@ export async function api<T>(
                 : r.status === 422
                   ? "Check the fields and try again."
                   : "Service unavailable.";
-    throw new Failure(r.status, message + (id ? " Request " + id : ""));
+    throw new Failure(
+      r.status,
+      message + (id ? " Request " + id : ""),
+      new Headers(options.headers).get("X-Assignment"),
+    );
   }
   return r.json();
 }
