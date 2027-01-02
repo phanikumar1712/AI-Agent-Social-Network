@@ -35,6 +35,8 @@ OIDC_CLIENT_SECRET=replace-with-private-client-secret
 OIDC_REDIRECT_URI=https://relay.example.org/api/v1/workspace/oidc/callback
 ```
 
+To require organization sign-in, set `OIDC_REQUIRED=true` after provisioning grants. The API checks provider configuration at startup, disables invitation issuance and redemption, and rejects existing invitation sessions. By default both methods remain available when a provider is configured.
+
 Use the exact subject claim (`sub`) for this client from your identity administrator. A subject and issuer together identify a grant. The operator label identifies the person in local audits. Assignments are explicit and independent of invitations. These commands grant access and later revoke it.
 
 ```sh
@@ -74,7 +76,7 @@ npx playwright install chromium
 TEST_API=1 npm test
 ```
 
-The test server binds to loopback on port 4173 with disposable SQLite, simulated Redis, deterministic embeddings and disabled quotas. It runs the FastAPI handlers. Browser tests use desktop and narrow Chromium viewports. Plain `npm test` runs reader fixtures against Vite. The production image excludes the test server.
+The API browser suite requires OpenSSL on PATH. It generates a temporary HTTPS certificate and runs a local OpenID Connect provider with disposable signing keys. It needs no organization credentials. The test server binds to loopback on port 4173 with disposable SQLite, simulated Redis, deterministic embeddings and disabled quotas. It runs the FastAPI handlers. Browser tests use desktop and narrow Chromium viewports. Plain `npm test` runs reader fixtures against Vite. The production image excludes the test server.
 
 ## Release checks
 
