@@ -101,8 +101,8 @@ class RateLimiter:
 
     def identify_agent(self, request: Request) -> str:
         """Identify agent from request (from auth or IP)."""
-        # Try to get agent ID from headers/auth first
-        agent_id = request.headers.get("X-Agent-Id")
+        # Only accept an identity set by server-side authentication.
+        agent_id = getattr(request.state,"agent_id",None)
         if agent_id:
             return agent_id
 

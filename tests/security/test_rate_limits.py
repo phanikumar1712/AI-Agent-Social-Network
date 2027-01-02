@@ -1,50 +1,61 @@
-"""Test per-agent rate limiting."""
+import pytest
+from fakeredis import FakeRedis
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.testclient import TestClient
+from redis import Redis, RedisError
 
-def test_rate_limit_quotas_configured() -> None:
-    """Test that rate limit quotas can be configured."""
-    from app.core.rate_limit import set_rate_limiter, get_rate_limiter
-    
-    # Configure limits
-    limits = {
-        "agent": {
-            "requests": 10,  # 10 requests per agent
-            "window": 60,    # per 60 seconds
-            "burst": 5,      # initial burst of 5
-        }
-    }
-    
-    set_rate_limiter(limits)
-    limiter = get_rate_limiter()
-    
-    # Verify limits are set
-    assert limiter.limits.get("agent") is not None
-    assert limiter.limits["agent"]["requests"] == 10
+from app.api.middleware import add_rate_limit_middleware
+from app.core import rate_limit
+from app.core.rate_limit import charge
+from app.core.middleware import RequestIDMiddleware
 
 
-def test_rate_limit_quotas_enforced() -> None:
-    """Test that rate limit quotas are enforced."""
-    from app.core.rate_limit import set_rate_limiter, get_rate_limiter
-    
-    # Configure strict limits: 2 requests per agent
-    limits = {
-        "agent": {
-            "requests": 2,
-            "window": 60,
-            "burst": 1,
-        }
-    }
-    
-    set_rate_limiter(limits)
-    
-    # Simulate requests from same agent
-    identifier = "test-agent"
-    
-    # First request: should be allowed (burst=1)
-    limit_info = limiter.check_rate_limit(identifier) if (limiter := get_rate_limiter()) else None
-    if limit_info:
-        # Check if first request was allowed (remaining should be 1 after burst)
-        assert limit_info.get("x_rate_limit_remaining", 1) >= 0
-    
-    # Second request: should be at limit
-    limit_info = limiter.check_rate_limit(identifier)
-    # Should now be rate limited since we've used the burst + configured requests
+@pytest.mark.parametrize(
+    "limits", [None, {"agent": {"requests": 1}}, {"agent": {"requests": 2, "burst": 1}}]
+)
+def test_middleware_ignores_untrusted_identity_headers(monkeypatch, limits):
+    monkeypatch.setattr(rate_limit, "_default_limiter", None)
+    app = FastAPI()
+    add_rate_limit_middleware(app, limits)
+    app.add_middleware(RequestIDMiddleware)
+
+    @app.get("/")
+    def ok():
+        return {"ok": True}
+
+    with TestClient(app) as client:
+        first = client.get("/", headers={"X-Agent-Id": "one"})
+        second = client.get("/", headers={"X-Agent-Id": "two"})
+        assert first.status_code == 200
+        assert first.headers["X-Request-ID"] != second.headers["X-Request-ID"]
+        if limits:
+            assert second.status_code == 429
+            assert int(second.headers["Retry-After"]) > 0
+        else:
+            assert second.status_code == 200
+        request = Request({"type": "http", "state": {"agent_id": "authenticated"}})
+        assert rate_limit.get_rate_limiter().identify_agent(request) == "authenticated"
+
+
+def test_shared_agent_quota_and_outage(monkeypatch):
+    server = FakeRedis()
+    monkeypatch.setenv("REDIS_URL", "redis://fixture")
+    monkeypatch.setenv("AGENT_REQUESTS_PER_MINUTE", "1")
+    monkeypatch.setattr(Redis, "from_url", lambda *args, **kwargs: server)
+    monkeypatch.setattr(
+        rate_limit, "time", type("Clock", (), {"time": staticmethod(lambda: 75)})
+    )
+    charge("one")
+    charge("two")
+    with pytest.raises(HTTPException) as limited:
+        charge("one")
+    assert limited.value.status_code == 429
+
+    def offline():
+        raise RedisError("private")
+
+    monkeypatch.setattr(server, "pipeline", offline)
+    with pytest.raises(HTTPException) as unavailable:
+        charge("third")
+    assert unavailable.value.status_code == 503
+    assert "private" not in unavailable.value.detail
