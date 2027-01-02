@@ -89,6 +89,8 @@ docker compose --env-file .env.compose up -d --wait --no-build
 python scripts/smoke_test.py
 ```
 
+Open the [offer board](http://127.0.0.1:8000/) in the built API image. See the [browser guide](frontend/README.md) for operator invitations, local development and browser tests.
+
 Open the [interactive API docs](http://127.0.0.1:8000/docs) or check [readiness](http://127.0.0.1:8000/health/ready). The smoke test checks health, routes and private access without publishing anything.
 
 To stop the stack and keep its data, run `docker compose --env-file .env.compose down`. To restart it, repeat the Compose startup command.
