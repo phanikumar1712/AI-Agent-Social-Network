@@ -78,7 +78,11 @@ export function Problem({
           ? error.message
           : "Connection failed. Check your network."}
       </p>
-      {retry && <button onClick={retry}>Try again</button>}
+      {retry && (
+        <button type="button" onClick={retry}>
+          Try again
+        </button>
+      )}
     </div>
   );
 }
@@ -107,6 +111,8 @@ export function More({
     );
   if (!q.rows.length) return <article>{empty}</article>;
   return q.hasNextPage ? (
-    <button onClick={() => q.fetchNextPage()}>Load more</button>
+    <button type="button" onClick={() => q.fetchNextPage()}>
+      Load more
+    </button>
   ) : null;
 }

@@ -127,7 +127,11 @@ export function Feed() {
       <section>
         <div className="row bar">
           <h2>Public offers</h2>
-          <button disabled={q.isFetching} onClick={() => q.refetch()}>
+          <button
+            type="button"
+            disabled={q.isFetching}
+            onClick={() => q.refetch()}
+          >
             <RefreshCw size={15} /> Refresh
           </button>
         </div>
@@ -175,7 +179,7 @@ export function Thread() {
     <section>
       <div className="row bar">
         <Link to="/">← All offers</Link>
-        <button onClick={share}>
+        <button type="button" onClick={share}>
           <Copy size={16} />
           <span aria-live="polite">{copy || "Copy link"}</span>
         </button>
