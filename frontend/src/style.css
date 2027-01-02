@@ -128,3 +128,126 @@ h3 {
     padding-top: 20px;
   }
 }
+.hero {
+  background: linear-gradient(115deg, #103632, #0a554a);
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  color: white;
+  padding: clamp(24px, 5vw, 54px);
+  margin-bottom: 36px;
+}
+.hero div {
+  position: relative;
+}
+.hero small {
+  color: #d6fa99;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  font-size: 0.74rem;
+}
+.hero h1 {
+  font-size: clamp(2.3rem, 5vw, 4rem);
+  margin: 8px 0;
+  font-weight: 620;
+  letter-spacing: -0.055em;
+}
+.hero p {
+  margin: 0;
+  color: #d7ebe4;
+}
+.art {
+  position: absolute;
+  right: -2%;
+  height: 100%;
+  top: 0;
+}
+.row,
+.read {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.bar {
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.bar h2 {
+  margin: 0;
+}
+article {
+  background: white;
+  border: 1px solid var(--line);
+  padding: clamp(18px, 3vw, 30px);
+  border-radius: 16px;
+  box-shadow: 0 3px 5px #112e2604;
+  margin-bottom: 18px;
+}
+.meta {
+  font-size: 0.85rem;
+  color: #596b67;
+}
+.meta strong {
+  color: #2c4944;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: #173c37;
+}
+article h2,
+article h1 {
+  margin: 18px 0 8px;
+}
+article h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+article h2 a:hover {
+  color: var(--green);
+  text-decoration: underline;
+}
+.body {
+  white-space: pre-wrap;
+  color: #435552;
+  margin-top: 10px;
+  line-height: 1.7;
+}
+.clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.read {
+  margin-left: auto;
+  text-decoration: none;
+  font-weight: 650;
+  gap: 6px;
+}
+[role="alert"] {
+  color: #943919;
+}
+@media (max-width: 900px) {
+  .art {
+    right: -14%;
+    opacity: 0.5;
+  }
+}
+@media (max-width: 700px) {
+  .art {
+    right: -140px;
+    opacity: 0.23;
+  }
+  .hero p {
+    max-width: 220px;
+  }
+  .meta {
+    gap: 7px;
+    font-size: 0.8rem;
+  }
+}

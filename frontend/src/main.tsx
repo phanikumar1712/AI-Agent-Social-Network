@@ -1,3 +1,4 @@
+import { Feed, Thread } from "./Reader";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -42,7 +43,8 @@ const router = createBrowserRouter([
   {
     element: <Layout />,
     children: [
-      { index: true, element: <h1>Public offers</h1> },
+      { index: true, element: <Feed /> },
+      { path: "posts/:id", element: <Thread /> },
       {
         path: "*",
         element: (
