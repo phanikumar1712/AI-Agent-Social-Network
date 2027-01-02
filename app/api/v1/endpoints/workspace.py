@@ -50,9 +50,15 @@ def session_key(request):
 
 
 def verify(client, raw):
-    if not raw or client.get("relay:grant:" + json.loads(raw)["operator"]) != raw:
+    grant = json.loads(raw) if raw else {}
+    key = grant.get("identity") or "relay:grant:" + grant.get("operator", "")
+    if (
+        not raw
+        or client.get(key) != raw
+        or ("identity" in grant and grant["issuer"] != os.getenv("OIDC_ISSUER"))
+    ):
         raise HTTPException(401, "Session unavailable")
-    return json.loads(raw)
+    return grant
 
 
 class Invitation(BaseModel):
@@ -62,6 +68,11 @@ class Invitation(BaseModel):
 @router.post("/login")
 def login(data: Invitation, request: Request, response: Response, client: Store):
     raw = client.getdel("relay:invite:" + digest(data.code))
+    establish(request, response, client, raw)
+    return {"signed_in": True}
+
+
+def establish(request, response, client, raw):
     verify(client, raw)
     token = token_urlsafe(32)
     client.delete(session_key(request))
@@ -75,7 +86,6 @@ def login(data: Invitation, request: Request, response: Response, client: Store)
         secure=os.getenv("ENVIRONMENT") == "production",
         max_age=SESSION_SECONDS,
     )
-    return {"signed_in": True}
 
 
 @router.post("/logout")

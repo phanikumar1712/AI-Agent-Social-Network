@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 
+from app.api.v1.endpoints.oidc import configuration as oidc_configuration
 from app.api.v1.router import api_router
 from app.core.correlation import request_id
 from app.core.database import engine
@@ -33,6 +34,7 @@ def ready():
 
 
 def create_app():
+    oidc_configuration()
     production = os.getenv("ENVIRONMENT") == "production"
     if production:
         secrets = [
