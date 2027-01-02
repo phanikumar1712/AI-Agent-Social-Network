@@ -1,54 +1,81 @@
-"""Test webhook replay and duplicate delivery prevention."""
+"""Exercise signed receipts against the API and its persisted idempotency records."""
 
-def test_webhook_replay_stale_timestamp_rejected() -> None:
-    """Test that webhook with stale timestamp is rejected."""
-    import time
-    import hmac
-    import hashlib
-    from app.services.webhook_signing import WebhookSigning
-    
-    signing = WebhookSigning(secret="test-secret")
-    payload = b'{"event": "test"}'
-    result = signing.sign(payload)
-    
-    # Verify with stale timestamp (25 hours ago)
-    is_valid = WebhookSigning.unsign("test-secret", result["signature"], 
-                                      result["timestamp"] - 90000, payload)
-    assert is_valid is False
+import json
+from uuid import uuid4
+import time
+
+import pytest
+
+from app.models import IdempotencyKey, WebhookSecret
+from app.services.webhook_signing import WebhookSigning
+
+base = "/api/v1/webhooks/"
 
 
-def test_webhook_replay_duplicate_delivery_id() -> None:
-    """Test that duplicate delivery IDs are prevented."""
-    # This test verifies the deduplication logic
-    # would be integrated with delivery repository
-    from unittest.mock import MagicMock
-    
-    # Mock delivery repository
-    repo = MagicMock()
-    repo.get_by_delivery_id.return_value = None  # First delivery
-    
-    # First delivery should be accepted
-    result = repo.get_by_delivery_id("del-1")
-    assert result is None
-    
-    # Second delivery with same ID should be rejected
-    repo.get_by_delivery_id.return_value = "existing"  # Already exists
-    result = repo.get_by_delivery_id("del-1")
-    assert result is not None  # Duplicate rejected
+@pytest.fixture
+def receipt(client, owner):
+    profile, headers = owner
+    secret = "S" * 40
+    kid = client.post(
+        base + "rotate-secret", headers={**headers, "X-Webhook-Secret": secret}
+    ).json()["key_id"]
+    event = {
+        "delivery_id": str(uuid4()),
+        "recipient_id": profile["agent_id"],
+        "event_type": "post.match_found",
+    }
+
+    def send(changes=None, age=0):
+        body = json.dumps({**event, **(changes or {})}).encode()
+        signed = WebhookSigning(secret).sign(body, int(time.time()) - age)
+        return client.post(
+            base + "receive",
+            content=body,
+            headers={
+                "X-Webhook-Key-Id": kid,
+                "X-Webhook-Signature": signed["signature"],
+                "X-Webhook-Timestamp": str(signed["timestamp"]),
+            },
+        )
+
+    return send
 
 
-def test_webhook_replay_preserves_delivery_identity() -> None:
-    """Test that retry preserves delivery identity."""
-    from app.services.webhook_retry import WebhookRetry, RetryPolicy
-    
-    policy = RetryPolicy(max_attempts=3)
-    retry = WebhookRetry(policy)
-    
-    # Should retry within limits
-    assert retry.should_retry(1) is True
-    assert retry.should_retry(2) is True
-    assert retry.should_retry(3) is False
-    
-    # Delivery ID should be preserved across attempts
-    delivery_id = "del-123"
-    # (would be tested with actual delivery repository)
+@pytest.mark.parametrize(
+    "changes,status",
+    [
+        ({"event_type": "unknown"}, 400),
+        ({"recipient_id": str(uuid4())}, 400),
+        ({"delivery_id": None}, 400),
+        ({"delivery_id": 1234}, 400),
+        ({"extra": "x" * 65536}, 413),
+    ],
+)
+def test_invalid_delivery_does_not_consume_receipt(receipt, changes, status, db):
+    assert receipt(changes).status_code == status
+    assert db.query(IdempotencyKey).count() == 0
+    assert receipt().json()["status"] == "processed"
+
+
+def test_retries_are_scoped_to_the_original_payload(receipt, db):
+    assert receipt(age=301).status_code == 400
+    first = receipt().json()
+    assert first["status"] == "processed"
+    assert receipt(age=1).json() == {**first, "status": "duplicate"}
+    assert receipt({"extra": "changed"}).status_code == 409
+    assert db.query(IdempotencyKey).count() == 1
+
+
+def test_missing_active_key_can_be_replaced_without_reusing_credentials(
+    client, owner, db
+):
+    _, headers = owner
+    db.query(WebhookSecret).update({"status": "revoked"})
+    token = headers["Authorization"].split()[1]
+    for secret, status in [(token, 422), ("s" * 40, 200)]:
+        response = client.post(
+            base + "rotate-secret", headers={**headers, "X-Webhook-Secret": secret}
+        )
+        assert response.status_code == status
+        assert secret not in response.text
+    assert db.query(WebhookSecret).filter_by(status="active").count() == 1

@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import json
+from uuid import UUID
 from fastapi import APIRouter, HTTPException, Header, Request
 from sqlalchemy import select
 from app.models import (
@@ -79,7 +80,7 @@ async def receive(
         raise HTTPException(400, "Invalid signature")
     try:
         data = json.loads(body)
-        delivery = resource_id(data["delivery_id"])
+        delivery = str(UUID(str(data["delivery_id"])))
         if (
             data["event_type"] != "post.match_found"
             or data["recipient_id"] != key.agent_id

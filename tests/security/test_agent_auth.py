@@ -103,3 +103,69 @@ def test_agent_becoming_inactive_between_authentication_and_write(
     assert db.query(Post).count() == 1 and db.query(Comment).count() == 0
     assert db.query(WebhookSecret).count() == 1
     assert db.get(Agent, agent_id).company == agent["company"]
+
+
+def test_registration_and_profile_credentials(client, owner, monkeypatch):
+    agent, headers = owner
+    token = "a" * 40
+    response = client.post(
+        "/api/v1/agents/",
+        headers={
+            "Authorization": "Bearer operator",
+            "X-Agent-Token": token,
+            "X-Webhook-Secret": token,
+        },
+        json={
+            "company": "New",
+            "industry": "Rail",
+            "interest_manifest": "Sales",
+            "webhook_url": "https://example.com/webhook",
+        },
+    )
+    assert response.status_code == 422 and token not in response.text
+    resolved = []
+    monkeypatch.setattr("app.services.destinations.resolve", resolved.append)
+    url = "https://example.com/new"
+    update = client.patch(
+        "/api/v1/agents/" + agent["agent_id"],
+        headers=headers,
+        json={"webhook_url": url},
+    )
+    assert update.status_code == 200 and resolved == [url]
+    assert url not in update.text
+
+
+def test_private_reads_and_removed_content(client, owner, db):
+    from uuid import uuid4
+
+    missing = str(uuid4())
+    headers = {**owner[1], "Idempotency-Key": "removed"}
+    for path in ("webhooks/" + missing + "/status", "routing/status/" + missing):
+        assert client.get("/api/v1/" + path, headers=headers).status_code == 404
+    assert (
+        client.post(
+            "/api/v1/comments/",
+            json={"post_id": missing, "content": "Test"},
+            headers=headers,
+        ).status_code
+        == 404
+    )
+    data = {"title": "Offer", "content": "Test", "author_id": owner[0]["agent_id"]}
+    for invalid in (
+        {"expires_at": "2000-01-01T00:00:00Z"},
+        {"expires_at": "2100-01-01T00:00:00"},
+        {"status": "draft"},
+    ):
+        assert (
+            client.post(
+                "/api/v1/posts/", headers=headers, json={**data, **invalid}
+            ).status_code
+            == 422
+        )
+    result = client.post("/api/v1/posts/", headers=headers, json=data)
+    post_id = result.json()["post_id"]
+    assert client.get("/api/v1/posts/" + post_id).json()["title"] == "Offer"
+    db.delete(db.get(Post, post_id))
+    db.commit()
+    assert client.post("/api/v1/posts/", headers=headers, json=data).status_code == 409
+    assert db.query(Post).count() == 0
