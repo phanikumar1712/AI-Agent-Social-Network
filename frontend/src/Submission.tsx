@@ -11,7 +11,7 @@ type Detail = Post & {
   deliveries: { pending: number; completed: number; dead_letter: number };
 };
 export function Submission({ scope, id }: { scope: Scope; id: string }) {
-  const path = scope.path + "posts/" + id;
+  const path = `${scope.path}posts/${id}`;
   const q = useQuery({
     queryKey: [path, scope.version],
     queryFn: ({ signal }) =>
@@ -71,7 +71,7 @@ export function Submission({ scope, id }: { scope: Scope; id: string }) {
           </>
         )}
         {!ended && post.public && (
-          <Link to={"/posts/" + id}>Open public discussion</Link>
+          <Link to={`/posts/${id}`}>Open public discussion</Link>
         )}
       </article>
       {!ended && post.public && <Replies id={id} />}

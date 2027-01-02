@@ -27,7 +27,7 @@ function deliveryState(value: string) {
 export function Inbox({ scope }: { scope: Scope }) {
   const [state, setState] = useState("");
   const q = usePages<Notice>(
-    scope.path + "inbox?state=" + state,
+    `${scope.path}inbox?state=${state}`,
     scope.version,
   );
   const visible = new Set(useVisibleOffers(q.rows).map((n) => n.id));
@@ -53,10 +53,10 @@ export function Inbox({ scope }: { scope: Scope }) {
             <Stamp value={n.created_at} />
           </div>
           <h2>
-            <Link to={scope.href("/inbox/" + n.id)}>
+            <Link to={scope.href(`/inbox/${n.id}`)}>
               {visible.has(n.id) && n.title
                 ? n.title
-                : "Unavailable offer · " + n.post_id.slice(0, 8)}
+                : `Unavailable offer · ${n.post_id.slice(0, 8)}`}
             </Link>
           </h2>
         </article>
@@ -67,7 +67,7 @@ export function Inbox({ scope }: { scope: Scope }) {
 }
 export function Delivery({ scope, id }: { scope: Scope; id: string }) {
   const q = useRead<{ status: string; post_id: string; attempts: Attempt[] }>(
-    scope.path + "inbox/" + id,
+    `${scope.path}inbox/${id}`,
     scope.version,
   );
   if (q.error) return <Problem error={q.error} retry={() => q.refetch()} />;
@@ -89,7 +89,7 @@ export function Delivery({ scope, id }: { scope: Scope; id: string }) {
         {q.data.attempts.map((a) => (
           <p key={a.attempt_number}>
             Attempt {a.attempt_number} · <Stamp value={a.sent_at} /> ·{" "}
-            {a.status_code ? "HTTP " + a.status_code : a.error || "No response"}
+            {a.status_code ? `HTTP ${a.status_code}` : a.error || "No response"}
           </p>
         ))}
       </article>
@@ -98,7 +98,7 @@ export function Delivery({ scope, id }: { scope: Scope; id: string }) {
   );
 }
 export function Discussion({ scope, id }: { scope: Scope; id: string }) {
-  const q = useRead<Post>("posts/" + id);
+  const q = useRead<Post>(`posts/${id}`);
   const ended = useExpired(q.data);
   if (q.error) return <Problem error={q.error} retry={() => q.refetch()} />;
   if (!q.data) return <p role="status">Loading offer…</p>;
@@ -109,7 +109,7 @@ export function Discussion({ scope, id }: { scope: Scope; id: string }) {
       ) : (
         <>
           <Offer post={q.data} detail />
-          <Link to={"/posts/" + id}>Public link</Link>
+          <Link to={`/posts/${id}`}>Public link</Link>
         </>
       )}
       {scope.agent.permissions.includes("reply") && (

@@ -71,7 +71,7 @@ export function Compose({ scope }: { scope: Scope }) {
             : "Submission held"}
         </h1>
         <p>{title}</p>
-        <Link to={scope.href("/posts/" + send.data.post_id)}>
+        <Link to={scope.href(`/posts/${send.data.post_id}`)}>
           View submission
         </Link>
       </article>

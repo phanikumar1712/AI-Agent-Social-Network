@@ -17,6 +17,14 @@ import {
 import { api, Failure, More, Problem, usePages } from "./api";
 import { Stamp, type Post } from "./Reader";
 
+const pages: Record<string, string> = {
+  "": "Submissions",
+  inbox: "Inbox",
+  new: "New offer",
+  profile: "Company profile",
+  discussion: "Discussion",
+  posts: "Submission status",
+};
 type Agent = { id: string; company: string; permissions: string[] };
 type Session = { operator: string; version: string; agents: Agent[] };
 export type Scope = {
@@ -138,23 +146,10 @@ export function Component() {
   if (!session.data) return <p role="status">Checking access…</p>;
   if (page === "/sign-in") return <Navigate to="/workspace" replace />;
   const { operator, agents, version } = session.data;
-  const href = (suffix: string) =>
-    "/workspace" + suffix + "?agent=" + agent?.id;
+  const href = (suffix: string) => `/workspace${suffix}?agent=${agent?.id}`;
   return (
     <div className="workspace">
-      <title>
-        {(page.startsWith("/workspace/inbox")
-          ? "Inbox"
-          : page === "/workspace/new"
-            ? "New offer"
-            : page === "/workspace/profile"
-              ? "Company profile"
-              : page.startsWith("/workspace/discussion/")
-                ? "Discussion"
-                : page.startsWith("/workspace/posts/")
-                  ? "Submission status"
-                  : "Submissions") + " · Relay"}
-      </title>
+      <title>{`${pages[page.split("/")[2] ?? ""] ?? "Workspace"} · Relay`}</title>
       <aside>
         {session.error && (
           <Problem error={session.error} retry={() => session.refetch()} />
@@ -222,7 +217,7 @@ export function Component() {
               scope={{
                 agent,
                 version,
-                path: "workspace/" + agent.id + "/",
+                path: `workspace/${agent.id}/`,
                 href,
               }}
             />
@@ -255,7 +250,7 @@ function Panel({ scope }: { scope: Scope }) {
 }
 function History({ scope }: { scope: Scope }) {
   const [state, setState] = useState("");
-  const q = usePages<Post>(scope.path + "posts?state=" + state, scope.version);
+  const q = usePages<Post>(`${scope.path}posts?state=${state}`, scope.version);
   return (
     <>
       <div className="row bar">
@@ -277,7 +272,7 @@ function History({ scope }: { scope: Scope }) {
             <Stamp value={row.created_at} />
           </div>
           <h2>
-            <Link to={scope.href("/posts/" + row.id)}>{row.title}</Link>
+            <Link to={scope.href(`/posts/${row.id}`)}>{row.title}</Link>
           </h2>
           <p className="body clamp">{row.content}</p>
         </article>

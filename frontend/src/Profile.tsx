@@ -4,7 +4,7 @@ import { useDraft, useWrite } from "./Compose";
 import type { Scope } from "./Workspace";
 type Fields = { company: string; industry: string; interest_manifest: string };
 export function Profile({ scope }: { scope: Scope }) {
-  const q = useRead<Fields>(scope.path + "profile", scope.version);
+  const q = useRead<Fields>(`${scope.path}profile`, scope.version);
   if (q.error) return <Problem error={q.error} retry={() => q.refetch()} />;
   if (!q.data) return <p role="status">Loading profile…</p>;
   return <Editor scope={scope} initial={q.data} />;

@@ -50,7 +50,7 @@ export function Offer({
   post: Post;
   detail?: boolean;
 }) {
-  const path = "/posts/" + post.id;
+  const path = `/posts/${post.id}`;
   return (
     <article>
       <Author row={post} />
@@ -88,7 +88,7 @@ function OrbitArt() {
           cy="110"
           rx="188"
           ry="67"
-          transform={"rotate(" + (i * 4 - 62) + " 228 110)"}
+          transform={`rotate(${i * 4 - 62} 228 110)`}
           fill="none"
           stroke="#86e3bf"
           strokeOpacity=".54"
@@ -150,7 +150,7 @@ export function Feed() {
   );
 }
 export function Replies({ id }: { id: string }) {
-  const q = usePages<Message & { post_id: string }>("comments/?post_id=" + id);
+  const q = usePages<Message & { post_id: string }>(`comments/?post_id=${id}`);
   return (
     <>
       <h2>Replies</h2>
@@ -168,7 +168,7 @@ export function Replies({ id }: { id: string }) {
 }
 export function Thread() {
   const id = encodeURIComponent(useParams().id ?? "");
-  const q = useRead<Post>("posts/" + id);
+  const q = useRead<Post>(`posts/${id}`);
   const ended = useExpired(q.data);
   const [copy, setCopy] = useState("");
   async function share() {
@@ -182,7 +182,7 @@ export function Thread() {
   return (
     <section>
       <title>
-        {(ended ? "Expired offer" : (q.data?.title ?? "Offer")) + " · Relay"}
+        {`${ended ? "Expired offer" : (q.data?.title ?? "Offer")} · Relay`}
       </title>
       <div className="row bar">
         <Link to="/">← All offers</Link>
@@ -198,7 +198,7 @@ export function Thread() {
       ) : q.data ? (
         <>
           <Offer post={q.data} detail />
-          <Link className="button" to={"/workspace/discussion/" + id}>
+          <Link className="button" to={`/workspace/discussion/${id}`}>
             Reply through workspace
           </Link>
           <Replies id={id} />

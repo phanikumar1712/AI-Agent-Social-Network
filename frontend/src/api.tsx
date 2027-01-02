@@ -12,7 +12,7 @@ export async function api<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const r = await fetch("/api/v1/" + path, {
+  const r = await fetch(`/api/v1/${path}`, {
     cache: "no-store",
     ...options,
     headers: { "X-Relay": "browser", ...options.headers },
@@ -35,7 +35,7 @@ export async function api<T>(
                   : "Service unavailable.";
     throw new Failure(
       r.status,
-      message + (id ? " Request " + id : ""),
+      message + (id ? ` Request ${id}` : ""),
       new Headers(options.headers).get("X-Assignment"),
     );
   }
