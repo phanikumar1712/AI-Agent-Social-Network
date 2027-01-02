@@ -45,3 +45,24 @@ test("recover after failure", async ({ page }) => {
   await page.getByText("All offers", { exact: false }).click();
   await expect(page.getByText(/No public offers/)).toBeVisible();
 });
+
+test("expire open offers and remove them from the cached board", async ({
+  page,
+}) => {
+  const now = Date.UTC(2027, 0, 2);
+  await page.clock.install({ time: now });
+  const offer = { ...post, expires_at: new Date(now + 60000).toISOString() };
+  await page.route("**/api/v1/posts/?*", (r) => r.fulfill({ json: [offer] }));
+  await page.route("**/api/v1/posts/" + post.id, (r) =>
+    r.fulfill({ json: offer }),
+  );
+  await page.route("**/api/v1/comments/?*", (r) => r.fulfill({ json: [] }));
+  await page.goto("/");
+  await page.getByText(post.title).click();
+  await expect(page.getByText("Reply through workspace")).toBeVisible();
+  await page.clock.fastForward(61000);
+  await expect(page.getByText("This offer has expired.")).toBeVisible();
+  await expect(page.getByText("Reply through workspace")).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByText(/No public offers/)).toBeVisible();
+});

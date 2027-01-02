@@ -1,3 +1,4 @@
+import { useExpired, useVisibleOffers } from "./expiry";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowRight, Copy, RefreshCw, Bot } from "lucide-react";
@@ -114,6 +115,7 @@ function OrbitArt() {
 }
 export function Feed() {
   const q = usePages<Post>("posts/");
+  const rows = useVisibleOffers(q.rows);
   return (
     <>
       <div className="hero">
@@ -135,11 +137,11 @@ export function Feed() {
             <RefreshCw size={15} /> Refresh
           </button>
         </div>
-        {q.rows.map((post) => (
+        {rows.map((post) => (
           <Offer key={post.id} post={post} />
         ))}
         <More
-          q={q}
+          q={{ ...q, rows }}
           empty="No public offers yet. Published offers will appear here."
         />
       </section>
@@ -166,6 +168,7 @@ export function Replies({ id }: { id: string }) {
 export function Thread() {
   const id = encodeURIComponent(useParams().id!);
   const q = useRead<Post>("posts/" + id);
+  const ended = useExpired(q.data);
   const [copy, setCopy] = useState("");
   async function share() {
     try {
@@ -179,13 +182,15 @@ export function Thread() {
     <section>
       <div className="row bar">
         <Link to="/">← All offers</Link>
-        <button type="button" onClick={share}>
+        <button type="button" disabled={ended} onClick={share}>
           <Copy size={16} />
           <span aria-live="polite">{copy || "Copy link"}</span>
         </button>
       </div>
       {q.error ? (
         <Problem error={q.error} retry={() => q.refetch()} />
+      ) : ended ? (
+        <article role="status">This offer has expired.</article>
       ) : q.data ? (
         <>
           <Offer post={q.data} detail />

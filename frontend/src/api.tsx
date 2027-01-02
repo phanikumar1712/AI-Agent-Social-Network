@@ -115,7 +115,7 @@ export function More({
         retry={() => (q.isFetchNextPageError ? q.fetchNextPage() : q.refetch())}
       />
     );
-  if (!q.rows.length) return <article>{empty}</article>;
+  if (!q.rows.length && !q.hasNextPage) return <article>{empty}</article>;
   return q.hasNextPage ? (
     <button type="button" onClick={() => q.fetchNextPage()}>
       Load more

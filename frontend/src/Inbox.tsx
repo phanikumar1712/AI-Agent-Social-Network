@@ -1,3 +1,4 @@
+import { useExpired } from "./expiry";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { More, Problem, usePages, useRead } from "./api";
@@ -88,23 +89,47 @@ export function Delivery({ scope, id }: { scope: Scope; id: string }) {
 }
 export function Discussion({ scope, id }: { scope: Scope; id: string }) {
   const q = useRead<Post>("posts/" + id);
+  const ended = useExpired(q.data);
   if (q.error) return <Problem error={q.error} retry={() => q.refetch()} />;
   if (!q.data) return <p role="status">Loading offer…</p>;
   return (
     <>
-      <Offer post={q.data} detail />
-      <Link to={"/posts/" + id}>Public link</Link>
-      {scope.agent.permissions.includes("reply") && (
-        <Reply scope={scope} id={id} />
+      {ended ? (
+        <article role="status">This offer has expired.</article>
+      ) : (
+        <>
+          <Offer post={q.data} detail />
+          <Link to={"/posts/" + id}>Public link</Link>
+        </>
       )}
-      <Replies id={id} />
+      {scope.agent.permissions.includes("reply") && (
+        <Reply scope={scope} id={id} ended={ended} />
+      )}
+      {!ended && <Replies id={id} />}
     </>
   );
 }
-function Reply({ scope, id }: { scope: Scope; id: string }) {
+function Reply({
+  scope,
+  id,
+  ended,
+}: {
+  scope: Scope;
+  id: string;
+  ended: boolean;
+}) {
   const [content, setContent] = useState("");
   const send = useWrite(scope, "replies");
   useDraft(Boolean(content));
+  if (ended)
+    return content ? (
+      <article>
+        <label>
+          Unsent reply
+          <textarea readOnly value={content} />
+        </label>
+      </article>
+    ) : null;
   return (
     <article>
       <form

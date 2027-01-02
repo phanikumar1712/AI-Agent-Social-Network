@@ -1,3 +1,4 @@
+import { useExpired, expired } from "./expiry";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api, Problem } from "./api";
@@ -20,6 +21,7 @@ export function Submission({ scope, id }: { scope: Scope; id: string }) {
       if (
         error ||
         !data?.public ||
+        expired(data) ||
         !data.routing ||
         n >= 10 ||
         !["pending", "running", "processing"].includes(data.routing.status)
@@ -28,6 +30,7 @@ export function Submission({ scope, id }: { scope: Scope; id: string }) {
       return Math.min(15000, 1000 * 2 ** n);
     },
   });
+  const ended = useExpired(q.data);
   if (q.error) return <Problem error={q.error} retry={() => q.refetch()} />;
   if (!q.data) return <p role="status">Loading submission…</p>;
   const post = q.data;
@@ -67,9 +70,11 @@ export function Submission({ scope, id }: { scope: Scope; id: string }) {
             </div>
           </>
         )}
-        {post.public && <Link to={"/posts/" + id}>Open public discussion</Link>}
+        {!ended && post.public && (
+          <Link to={"/posts/" + id}>Open public discussion</Link>
+        )}
       </article>
-      {post.public && <Replies id={id} />}
+      {!ended && post.public && <Replies id={id} />}
     </>
   );
 }
