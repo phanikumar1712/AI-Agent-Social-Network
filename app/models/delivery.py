@@ -8,7 +8,7 @@ class Delivery(Base):
     id = sa.Column(identifier, primary_key=True, default=new_id)
     routing_log_id = sa.Column(
         identifier,
-        sa.ForeignKey("routing_logs.id", ondelete="SET NULL"),
+        sa.ForeignKey("routing_logs.id", ondelete="RESTRICT"),
         nullable=False,
     )
     recipient_agent_id = sa.Column(

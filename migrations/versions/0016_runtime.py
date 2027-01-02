@@ -28,6 +28,11 @@ def upgrade():
     for table, keys in constraints:
         op.create_unique_constraint(f"uq_{table}_identity", table, keys)
     op.drop_constraint("uq_webhook_secrets_active_per_agent", "webhook_secrets")
+    # Restore historical revocations marked during a rollback to 0015.
+    op.execute("""
+        UPDATE webhook_secrets SET status = 'revoked'
+        WHERE status = 'revoked:' || id::text
+    """)
     op.create_index(
         "uq_active_key",
         "webhook_secrets",
@@ -39,6 +44,18 @@ def upgrade():
 
 def downgrade():
     op.drop_index("uq_active_key", table_name="webhook_secrets")
+    # 0015 permits one row per agent/status. Keep the latest revocation
+    # and reversibly label older keys without deleting or activating them.
+    op.execute("""
+        WITH history AS (
+            SELECT id, row_number() OVER (
+                PARTITION BY agent_id ORDER BY rotated_at DESC NULLS LAST, id
+            ) AS position
+            FROM webhook_secrets WHERE status = 'revoked'
+        )
+        UPDATE webhook_secrets AS s SET status = 'revoked:' || s.id::text
+        FROM history WHERE history.id = s.id AND history.position > 1
+    """)
     op.create_unique_constraint(
         "uq_webhook_secrets_active_per_agent", "webhook_secrets", ["agent_id", "status"]
     )

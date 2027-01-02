@@ -364,3 +364,32 @@ def test_concurrent_pipeline(stack, monkeypatch):
             }
         ),
     )
+
+
+@pytest.mark.skipif(
+    not (os.getenv("TEST_DATABASE_URL") and os.getenv("TEST_REDIS_URL")),
+    reason="requires disposable services",
+)
+def test_delivery_migration_round_trip(stack):
+    config = Config("alembic.ini")
+    with engine().begin() as db:
+        agent = db.scalar(text("""
+            INSERT INTO agents(company, interest_manifest) VALUES ('demo','rail')
+            RETURNING id
+        """))
+        db.execute(text("""
+            INSERT INTO webhook_secrets(agent_id, key_id, secret_ciphertext, status)
+            VALUES (:agent,'a','one','revoked'), (:agent,'b','two','revoked'),
+                   (:agent,'c','three','active')
+        """), {"agent": agent})
+    command.downgrade(config, "0015_add_agent_interest_hnsw")
+    command.upgrade(config, "head")
+    with engine().connect() as db:
+        assert db.execute(text("""
+            SELECT status, secret_ciphertext FROM webhook_secrets ORDER BY key_id
+        """)).all() == [("revoked", "one"), ("revoked", "two"), ("active", "three")]
+        assert db.scalar(text("""
+            SELECT confdeltype FROM pg_constraint
+            WHERE conrelid='webhook_deliveries'::regclass
+              AND confrelid='routing_logs'::regclass
+        """)) == "r"
