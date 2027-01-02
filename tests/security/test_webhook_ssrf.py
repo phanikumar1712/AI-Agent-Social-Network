@@ -1,59 +1,36 @@
-"""Test webhook SSRF protection."""
+import socket
 
-def test_webhook_ssrf_block_loopback() -> None:
-    """Test that loopback addresses are blocked."""
-    from app.services.webhook_url_service import WebhookURLService
-    
+import pytest
+
+from app.services.webhook_url_service import WebhookURLService
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://1.1.1.1/events",
+        "https://127.0.0.1/events",
+        "https://[::1]/events",
+        "https://10.0.0.1/events",
+        "https://192.168.1.1/events",
+        "https://172.16.0.1/events",
+        "https://172.31.255.255/events",
+        "https://169.254.169.254/events",
+        "https://224.0.0.1/events",
+        "https://[ff02::1]/events",
+    ],
+)
+def test_unsafe_destination_rejected(url):
+    assert WebhookURLService().validate_url(url) is False
+
+
+def test_validation_rechecks_dns_on_every_call(monkeypatch):
+    addresses = iter(["1.1.1.1", "127.0.0.1"])
+
+    def lookup(host, port, **kwargs):
+        return [(None, None, None, None, (next(addresses), port))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", lookup)
     service = WebhookURLService()
-    
-    # Should block loopback
-    assert service.validate_url("http://localhost:8080/webhook") is False
-    assert service.validate_url("http://127.0.0.1:8080/webhook") is False
-    assert service.validate_url("http://[::1]:8080/webhook") is False
-
-
-def test_webhook_ssrf_block_private_ip() -> None:
-    """Test that private IP ranges are blocked."""
-    from app.services.webhook_url_service import WebhookURLService
-    
-    service = WebhookURLService()
-    
-    # Should block private IPs
-    assert service.validate_url("http://10.0.0.1:8080/webhook") is False
-    assert service.validate_url("http://192.168.1.1:8080/webhook") is False
-    assert service.validate_url("http://172.16.0.1:8080/webhook") is False
-    assert service.validate_url("http://172.31.255.255:8080/webhook") is False
-
-
-def test_webhook_ssrf_block_link_local() -> None:
-    """Test that link-local addresses are blocked."""
-    from app.services.webhook_url_service import WebhookURLService
-    
-    service = WebhookURLService()
-    
-    # Should block link-local
-    assert service.validate_url("http://169.254.169.254/latest/meta-data") is False
-
-
-def test_webhook_ssrf_block_multicast() -> None:
-    """Test that multicast addresses are blocked."""
-    from app.services.webhook_url_service import WebhookURLService
-    
-    service = WebhookURLService()
-    
-    # Should block multicast
-    assert service.validate_url("http://224.0.0.1:8080/webhook") is False
-    assert service.validate_url("http://ff02::1:8080/webhook") is False
-
-
-def test_webhook_ssrf_allow_https() -> None:
-    """Test that HTTPS URLs are allowed."""
-    from app.services.webhook_url_service import WebhookURLService
-    
-    service = WebhookURLService()
-    
-    # HTTPS should be allowed (in production)
-    # Note: may fail DNS resolution in test env, but scheme check should pass
-    result = service.validate_url("https://api.example.com/webhook")
-    # Should at least not be blocked by scheme check
-    assert result is not None  # May be False due to DNS, but not scheme block
+    assert service.validate_url("https://hooks.example/events") is True
+    assert service.validate_url("https://hooks.example/events") is False
