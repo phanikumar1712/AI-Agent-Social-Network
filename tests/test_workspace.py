@@ -171,6 +171,10 @@ def test_platform_only_telemetry(client, operator, monkeypatch):
     assert result["dead_letters"] == 0
     assert result["queues"]["publish"]["depth"] == 0
 
+    server.hset(operations.stream() + ":workers", "routing:seen", "invalid")
+    assert client.get(url).json()["workers"] == {}
+    server.hset(operations.stream() + ":workers", "routing:seen", "42")
+
     def offline(*args):
         raise SQLAlchemyError()
 
@@ -191,3 +195,110 @@ def test_organization_only_mode_disables_invitation_sessions(
     assert client.post(base + "/login", json={"code": code}).status_code == 403
     with pytest.raises(ValueError, match="Invitations disabled"):
         issue(server, "third", {a: []})
+
+
+@pytest.mark.parametrize("permission", [None, "publish", "edit", "reply"])
+def test_company_permission_matrix(client, operator, permission, published):
+    server, a, b = operator
+    signin(client, server, a, [permission] if permission else [])
+    endpoints = [
+        ("GET", "posts", None, None, 200),
+        ("GET", "inbox", None, None, 200),
+        ("GET", "profile", None, "edit", 200),
+        ("PUT", "profile", {"industry": "Rail"}, "edit", 200),
+        ("POST", "posts", {"title": "Private", "content": "Freight"}, "publish", 202),
+        ("POST", "replies", {"post_id": published, "content": "Test"}, "reply", 201),
+    ]
+    for method, route, data, required, success in endpoints:
+        for agent in (a, b):
+            path = f"{base}/{agent}/{route}"
+            result = client.request(
+                method, path, json=data, headers={"Idempotency-Key": "matrix"}
+            )
+            allowed = agent == a and (required is None or required == permission)
+            assert result.status_code == (success if allowed else 403), (
+                method,
+                path,
+                result.text,
+            )
+            assert "token_hash" not in result.text
+    assert client.get(base + "/operations").status_code == 403
+
+
+def test_inactive_and_expired_assignments(client, operator, db):
+    from app.dependencies.auth import digest
+
+    server, a, _ = operator
+    signin(client, server, a, ["publish"])
+    agent = db.get(Agent, a)
+    agent.status = "inactive"
+    db.commit()
+    assert client.get(base + "/session").json()["agents"] == []
+    assert client.get(f"{base}/{a}/posts").status_code == 403
+    key = "relay:session:" + digest(client.cookies[workspace.COOKIE])
+    assert 0 < server.ttl(key) <= workspace.SESSION_SECONDS
+    server.expire(key, 0)
+    assert client.get(base + "/session").status_code == 401
+
+
+def test_held_visibility_filters_and_store_outage(client, operator, monkeypatch):
+    from redis import RedisError
+
+    server, a, _ = operator
+    signin(client, server, a, ["publish"])
+    path = f"{base}/{a}/posts"
+    result = client.post(
+        path,
+        json={"title": "Held", "content": "spam"},
+        headers={"Idempotency-Key": "held"},
+    )
+    post = result.json()["post_id"]
+    details = client.get(path + "/" + post).json()
+    assert not details["public"] and "routing" not in details
+    assert client.get("/api/v1/posts/" + post).status_code == 404
+    assert client.get(path + "?state=held").json()[0]["id"] == post
+    assert client.get(path + "?cursor=" + post).json() == []
+    assert client.get(f"{base}/{a}/inbox?cursor={post}").json() == []
+
+    def unavailable():
+        raise RedisError("private connection details")
+
+    monkeypatch.setattr(workspace, "store", unavailable)
+    error = client.get(base + "/session")
+    assert error.status_code == 503 and "private connection details" not in error.text
+
+
+def test_cli_grants_and_revocation(client, operator, monkeypatch, capsys):
+    import json
+    import runpy
+    from app.services import operators
+
+    server, a, b = operator
+    monkeypatch.setenv("REDIS_URL", "redis://fixture")
+    monkeypatch.setenv("OIDC_ISSUER", "https://identity.example")
+    monkeypatch.setattr(operators.Redis, "from_url", lambda *args, **kwargs: server)
+
+    def cli(*args):
+        monkeypatch.setattr("sys.argv", ["operators", "alice", *args])
+        runpy.run_path(operators.__file__, run_name="__main__")
+
+    cli(a, b, "--allow", "edit")
+    code = capsys.readouterr().out.strip()
+    assert client.post(base + "/login", json={"code": code}).is_success
+    assert len(client.get(base + "/session").json()["agents"]) == 2
+    cli("--revoke")
+    assert client.get(base + "/session").status_code == 401
+    cli("--subject", "company-account", "--operations")
+    key = operators.identity_key("https://identity.example", "company-account")
+    grant = json.loads(server.get(key))
+    assert grant["operations"] and grant["agents"] == {}
+    cli("--subject", "company-account", "--revoke")
+    assert not server.exists(key)
+    for args in [
+        (),
+        ("--subject", "company-account"),
+        ("--subject", "", "--operations"),
+    ]:
+        with pytest.raises(SystemExit) as failure:
+            cli(*args)
+        assert failure.value.code == 2
