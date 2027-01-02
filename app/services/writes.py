@@ -42,6 +42,7 @@ def write_once(db, agent, key, model, data, create):
             details={
                 "id": resource.id,
                 "request_id": request_id.get(),
+                **({"operator": db.info["operator"]} if "operator" in db.info else {}),
                 "post_id": getattr(resource, "post_id", resource.id),
             },
         )

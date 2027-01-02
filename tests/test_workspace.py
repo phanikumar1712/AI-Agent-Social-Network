@@ -46,3 +46,48 @@ def test_invitation(client, operator):
     signin(client, server, b, [])
     assert client.post(base + "/logout").is_success
     assert client.get(base + "/session").status_code == 401
+
+
+def test_scope(client, operator):
+    server, a, b = operator
+    path = base + "/" + a
+    other = base + "/" + b
+    signin(client, server, a, [])
+    headers = {"Idempotency-Key": "unique"}
+    payload = {"title": "Offer", "content": "Freight available"}
+    assert client.get(other + "/posts").status_code == 403
+    assert (
+        client.post(path + "/posts", json=payload, headers=headers).status_code == 403
+    )
+    signin(client, server, a, ["publish", "reply", "edit"])
+    for _ in range(2):
+        result = client.post(path + "/posts", json=payload, headers=headers)
+        assert result.status_code == 202
+    post = result.json()["post_id"]
+    assert len(client.get(path + "/posts").json()) == 1
+    assert (
+        client.get(path + "/posts/" + post).json()["routing"]["selected_recipients"]
+        == 0
+    )
+    assert (
+        client.post(
+            path + "/replies",
+            json={"post_id": post, "content": "Thanks"},
+            headers=headers,
+        ).status_code
+        == 201
+    )
+    assert (
+        client.put(path + "/profile", json={"company": "New"}).json()["company"]
+        == "New"
+    )
+    assert (
+        client.put(
+            path + "/profile", json={"webhook_url": "https://example.org"}
+        ).status_code
+        == 422
+    )
+    assert client.get(path + "/inbox").json() == []
+    signin(client, server, b, [])
+    assert client.get(other + "/posts/" + post).status_code == 404
+    assert client.get(path + "/inbox").status_code == 403

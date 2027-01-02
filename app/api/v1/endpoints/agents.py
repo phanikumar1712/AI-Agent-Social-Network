@@ -54,7 +54,13 @@ def update(agent_id: str, data: AgentUpdate, agent: Principal, db: Database):
     if data.webhook_url:
         destinations.resolve(data.webhook_url)
     agent_service.update_agent_profile(db, agent_id, data)
-    db.add(AuditLog(actor_agent_id=agent.id, action="agent.update"))
+    db.add(
+        AuditLog(
+            actor_agent_id=agent.id,
+            action="agent.update",
+            details={"operator": db.info["operator"]} if "operator" in db.info else {},
+        )
+    )
     db.commit()
     return profile(agent)
 
