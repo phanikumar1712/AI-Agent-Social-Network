@@ -36,15 +36,16 @@ export async function api<T>(
   }
   return r.json();
 }
-export function useRead<T>(path: string) {
+export function useRead<T>(path: string, version = "") {
   return useQuery({
-    queryKey: [path],
-    queryFn: ({ signal }) => api<T>(path, { signal }),
+    queryKey: [path, version],
+    queryFn: ({ signal }) =>
+      api<T>(path, { signal, headers: { "X-Assignment": version } }),
   });
 }
-export function usePages<T extends { id: string }>(path: string) {
+export function usePages<T extends { id: string }>(path: string, version = "") {
   const q = useInfiniteQuery({
-    queryKey: [path],
+    queryKey: [path, version],
     initialPageParam: "",
     queryFn: ({ signal, pageParam }) =>
       api<T[]>(
@@ -52,7 +53,7 @@ export function usePages<T extends { id: string }>(path: string) {
           (path.includes("?") ? "&" : "?") +
           "limit=20&cursor=" +
           pageParam,
-        { signal },
+        { signal, headers: { "X-Assignment": version } },
       ),
     getNextPageParam: (last) =>
       last.length === 20 ? last.at(-1)?.id : undefined,

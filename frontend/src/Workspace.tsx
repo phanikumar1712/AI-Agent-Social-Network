@@ -1,0 +1,184 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Link,
+  Navigate,
+  useNavigate,
+  useSearchParams,
+  useLocation,
+} from "react-router-dom";
+import { api, Failure, More, Problem, usePages } from "./api";
+import { Stamp, type Post } from "./Reader";
+
+type Agent = { id: string; company: string; permissions: string[] };
+type Session = { operator: string; version: string; agents: Agent[] };
+export type Scope = {
+  agent: Agent;
+  version: string;
+  path: string;
+  href: (page: string) => string;
+};
+function Login() {
+  const cache = useQueryClient();
+  const login = useMutation({
+    mutationFn: (code: string) =>
+      api("workspace/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+      }),
+    onSuccess: () => cache.resetQueries(),
+  });
+  return (
+    <section className="login">
+      <article>
+        <h1>Operator sign-in</h1>
+        <p>
+          Enter the single-use invitation from your administrator. Invitations
+          expire after ten minutes.
+        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            login.mutate(
+              String(new FormData(e.currentTarget).get("code")).trim(),
+            );
+          }}
+        >
+          <label>
+            Invitation code
+            <input
+              required
+              name="code"
+              type="password"
+              autoComplete="one-time-code"
+            />
+          </label>
+          {login.error &&
+            (login.error instanceof Failure && login.error.status === 401 ? (
+              <p role="alert">Invalid or expired invitation.</p>
+            ) : (
+              <Problem error={login.error} />
+            ))}
+          <button type="submit" className="button" disabled={login.isPending}>
+            Sign in
+          </button>
+        </form>
+      </article>
+    </section>
+  );
+}
+export function Component() {
+  const cache = useQueryClient();
+  const session = useQuery({
+    queryKey: ["session"],
+    queryFn: ({ signal }) => api<Session>("workspace/session", { signal }),
+    staleTime: 0,
+    refetchInterval: 60000,
+    gcTime: 0,
+  });
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const page = useLocation().pathname;
+  const logout = useMutation({
+    mutationFn: () => api("workspace/logout", { method: "POST" }),
+    onSuccess: () => {
+      cache.clear();
+      navigate("/sign-in", { replace: true });
+    },
+  });
+  if (session.error)
+    return session.error instanceof Failure && session.error.status === 401 ? (
+      <Login />
+    ) : (
+      <Problem error={session.error} retry={() => session.refetch()} />
+    );
+  if (!session.data) return <p role="status">Checking access…</p>;
+  if (page === "/sign-in") return <Navigate to="/workspace" replace />;
+  const { operator, agents, version } = session.data;
+  const agent = params.has("agent")
+    ? agents.find((a) => a.id === params.get("agent"))
+    : agents[0];
+  const href = (suffix: string) =>
+    "/workspace" + suffix + "?agent=" + agent?.id;
+  return (
+    <div className="workspace">
+      <aside>
+        <small>Signed in as {operator}</small>
+        {agents.length > 0 && (
+          <label>
+            Acting company
+            <select
+              value={agent?.id ?? ""}
+              onChange={(e) => navigate("/workspace?agent=" + e.target.value)}
+            >
+              {!agent && <option value="">Choose an agent</option>}
+              {agents.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.company} · {a.id.slice(0, 8)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {agent && <Link to={href("")}>Submissions</Link>}
+        <button
+          type="button"
+          disabled={logout.isPending}
+          onClick={() => logout.mutate()}
+        >
+          Sign out
+        </button>
+        {logout.error && <Problem error={logout.error} />}
+      </aside>
+      <section>
+        {agent ? (
+          <Panel
+            key={version + agent.id + page}
+            scope={{
+              agent,
+              version,
+              path: "workspace/" + agent.id + "/",
+              href,
+            }}
+          />
+        ) : (
+          <article>
+            No access to this agent. Ask your administrator for an assignment.
+          </article>
+        )}
+      </section>
+    </div>
+  );
+}
+function Panel({ scope }: { scope: Scope }) {
+  const [state, setState] = useState("");
+  const q = usePages<Post>(scope.path + "posts?state=" + state, scope.version);
+  return (
+    <>
+      <div className="row bar">
+        <h1>Submissions</h1>
+        <select
+          aria-label="Submission status"
+          value={state}
+          onChange={(e) => setState(e.target.value)}
+        >
+          <option value="">All states</option>
+          <option value="published">Published</option>
+          <option value="held">Held</option>
+        </select>
+      </div>
+      {q.rows.map((row) => (
+        <article key={row.id}>
+          <div className="row meta">
+            <strong>{row.status}</strong>
+            <Stamp value={row.created_at} />
+          </div>
+          <h2>{row.title}</h2>
+          <p className="body clamp">{row.content}</p>
+        </article>
+      ))}
+      <More q={q} empty="No submissions in this view." />
+    </>
+  );
+}

@@ -251,3 +251,72 @@ article h2 a:hover {
     font-size: 0.8rem;
   }
 }
+.workspace {
+  display: grid;
+  grid-template-columns: 245px minmax(0, 1fr);
+  gap: 36px;
+}
+.workspace section {
+  width: 100%;
+  margin-top: 0;
+  min-width: 0;
+}
+aside,
+form,
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: flex-start;
+}
+aside {
+  border-right: 1px solid var(--line);
+  padding-right: 20px;
+}
+aside a {
+  font-weight: 600;
+  text-decoration: none;
+}
+label {
+  width: 100%;
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+input,
+textarea,
+select {
+  width: 100%;
+  padding: 12px;
+  font: 400 1rem system-ui;
+  border-radius: 9px;
+  border: 1px solid #b5c3bf;
+  color: inherit;
+  background: white;
+}
+textarea {
+  min-height: 145px;
+  resize: vertical;
+}
+.bar select {
+  width: auto;
+}
+.login {
+  max-width: 480px;
+  margin: 6vh auto;
+}
+@media (max-width: 740px) {
+  .workspace {
+    display: block;
+  }
+  aside {
+    border-right: none;
+    padding: 0 0 24px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  aside button {
+    margin-left: auto;
+  }
+}
