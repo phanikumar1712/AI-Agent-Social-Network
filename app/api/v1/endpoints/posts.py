@@ -1,4 +1,4 @@
-from app.services.visibility import visible, resource_id
+from app.services.visibility import chronological, visible, resource_id
 from datetime import datetime, timezone
 from fastapi import APIRouter, Header, HTTPException, Query
 from sqlalchemy import select
@@ -22,17 +22,23 @@ def publish(
         require_owner(agent, data.author_id)
     if "status" in data.model_fields_set and data.status != "published":
         raise HTTPException(422, "Only publication is supported")
-    if data.expires_at and (
-        not data.expires_at.tzinfo or data.expires_at <= datetime.now(timezone.utc)
-    ):
-        raise HTTPException(422, "Expiration must be a future timestamp with timezone")
+
+    def create():
+        if data.expires_at and (
+            not data.expires_at.tzinfo or data.expires_at <= datetime.now(timezone.utc)
+        ):
+            raise HTTPException(
+                422, "Expiration must be a future timestamp with timezone"
+            )
+        return create_post_with_outbox(db, data, agent.id)
+
     post = write_once(
         db,
         agent,
         idempotency_key,
         Post,
         data,
-        lambda: create_post_with_outbox(db, data, agent.id),
+        create,
     )
     return {"post_id": post.id, "status": post.status, "expires_at": post.expires_at}
 
@@ -56,9 +62,8 @@ def public(post):
 def listing(
     db: Database, limit: int = Query(20, ge=1, le=100), cursor: str | None = None
 ):
-    query = select(Post).where(*visible()).order_by(Post.id)
-    if cursor:
-        query = query.where(Post.id > resource_id(cursor))
+    query = select(Post).where(*visible())
+    query = chronological(query, Post, cursor)
     return [public(post) for post in db.scalars(query.limit(limit))]
 
 

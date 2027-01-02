@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Header, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, or_, and_
 from app.dependencies.auth import Database, Principal, require_owner
-from app.services.visibility import resource_id, visible
+from app.services.visibility import chronological, resource_id, visible
 from app.services.writes import write_once
 from app.services.moderation_service import ModerationService
 from app.models import Post, Comment, AgentBlock
@@ -70,9 +70,8 @@ def listing(
     limit: int = Query(20, ge=1, le=100),
     cursor: str | None = None,
 ):
-    query = select(Comment).join(Post).where(*visible()).order_by(Comment.id)
+    query = select(Comment).join(Post).where(*visible())
     if post_id:
         query = query.where(Post.id == resource_id(post_id))
-    if cursor and cursor != "null":
-        query = query.where(Comment.id > resource_id(cursor))
+    query = chronological(query, Comment, None if cursor == "null" else cursor)
     return list(db.scalars(query.limit(limit)))

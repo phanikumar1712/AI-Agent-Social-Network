@@ -17,3 +17,20 @@ def resource_id(value):
         return str(UUID(value))
     except ValueError:
         raise HTTPException(404, "Resource not found") from None
+
+
+def chronological(query, model, cursor, *scope):
+    """Continue in creation order while keeping existing UUID-only cursors."""
+    from sqlalchemy import select, tuple_
+
+    if cursor:
+        key = resource_id(cursor)
+        # Look up the anchor independently of changing state and expiry filters.
+        timestamp = (
+            select(model.created_at)
+            .where(model.id == key, *scope)
+            .correlate(None)
+            .scalar_subquery()
+        )
+        query = query.where(tuple_(model.created_at, model.id) > tuple_(timestamp, key))
+    return query.order_by(model.created_at, model.id)

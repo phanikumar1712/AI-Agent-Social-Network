@@ -15,7 +15,7 @@ from app.models import Agent, Delivery, Post, RoutingLog, RoutingRun
 from app.schemas.agents import AgentUpdate
 from app.schemas.posts import PostCreate
 from app.services.operators import SESSION_SECONDS, store, organization_required
-from app.services.visibility import resource_id, visible
+from app.services.visibility import chronological, resource_id, visible
 
 COOKIE = "relay_session"
 PATH = "/api/v1/workspace"
@@ -148,11 +148,10 @@ Key = Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=12
 @router.get("/{agent_id}/posts")
 def history(db: Database, agent: Reader, cursor: str = "", state: str = ""):
     query = select(Post).where(Post.author_id == agent.id)
-    if cursor:
-        query = query.where(Post.id > resource_id(cursor))
+    query = chronological(query, Post, cursor, Post.author_id == agent.id)
     if state:
         query = query.where(Post.status == state)
-    return [posts.public(row) for row in db.scalars(query.order_by(Post.id).limit(20))]
+    return [posts.public(row) for row in db.scalars(query.limit(20))]
 
 
 @router.post("/{agent_id}/posts", status_code=202)
@@ -210,11 +209,12 @@ def inbox(db: Database, agent: Reader, cursor: str = "", state: str = ""):
         .outerjoin(Post, and_(Post.id == RoutingRun.post_id, *visible()))
         .where(Delivery.recipient_agent_id == agent.id)
     )
-    if cursor:
-        query = query.where(Delivery.id > resource_id(cursor))
+    query = chronological(
+        query, Delivery, cursor, Delivery.recipient_agent_id == agent.id
+    )
     if state:
         query = query.where(Delivery.status == state)
-    return db.execute(query.order_by(Delivery.id).limit(20)).mappings().all()
+    return db.execute(query.limit(20)).mappings().all()
 
 
 @router.get("/{agent_id}/inbox/{delivery_id}")
