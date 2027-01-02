@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 import uvicorn
+import identity_provider
 from fakeredis import FakeRedis
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
@@ -68,7 +69,9 @@ if __name__ == "__main__":
         rate_limit.charge = lambda agent: None
         vectors.encode = lambda text: np.ones(384)
         vectors.MODEL = "test"
+        tls = identity_provider.configure(directory)
         app = create_app()
+        identity_provider.install(app, server)
 
         def database():
             with Session(engine) as db:
@@ -108,4 +111,4 @@ if __name__ == "__main__":
                 "relay:invite:" + digest(code),
                 "relay:invite:" + digest(viewport + "-platform"),
             )
-        uvicorn.run(app, host="127.0.0.1", port=4173)
+        uvicorn.run(app, host="127.0.0.1", port=4173, access_log=False, **tls)

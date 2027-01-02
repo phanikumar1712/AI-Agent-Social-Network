@@ -1,8 +1,11 @@
 import { defineConfig } from "@playwright/test";
+const isolated = Boolean(process.env.TEST_API);
+const address = isolated ? "https://127.0.0.1:4173" : "http://127.0.0.1:4173";
 export default defineConfig({
   testDir: "tests",
   use: {
-    baseURL: "http://127.0.0.1:4173",
+    baseURL: address,
+    ignoreHTTPSErrors: isolated,
     channel: "chromium",
     launchOptions: { executablePath: process.env.CHROMIUM },
   },
@@ -14,6 +17,7 @@ export default defineConfig({
     command: process.env.TEST_API
       ? "cd .. && PYTHONPATH=. python frontend/tests/server.py"
       : "npm run dev -- --host 127.0.0.1 --port 4173 --strictPort",
-    url: "http://127.0.0.1:4173",
+    url: address,
+    ignoreHTTPSErrors: isolated,
   },
 });

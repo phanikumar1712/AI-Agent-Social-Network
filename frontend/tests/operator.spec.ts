@@ -184,3 +184,39 @@ test("organization-only deployments hide the invitation form", async ({
   ).toBeVisible();
   await expect(page.getByLabel("Invitation code")).toHaveCount(0);
 });
+
+test("complete an organization login over HTTPS and end the browser session", async ({
+  page,
+  context,
+}) => {
+  const visits: string[] = [];
+  page.on("request", (request) => {
+    if (request.isNavigationRequest())
+      visits.push(new URL(request.url()).pathname);
+  });
+  await page.goto("/sign-in");
+  await page
+    .getByRole("button", { name: "Continue with your organization" })
+    .click();
+  await expect(
+    page.getByText("Signed in as organization-operator"),
+  ).toBeVisible();
+  expect(visits).toContain("/identity/authorize");
+  expect(visits).toContain("/api/v1/workspace/oidc/callback");
+  await expect(page).toHaveURL(/\/operations$/);
+  const cookies = await context.cookies();
+  expect(cookies.find((c) => c.name === "relay_session")).toMatchObject({
+    httpOnly: true,
+    secure: true,
+    sameSite: "Strict",
+    path: "/api/v1/workspace",
+  });
+  expect(cookies.find((c) => c.name === "relay_login")).toBeUndefined();
+  await page.reload();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByLabel("Invitation code")).toBeVisible();
+  const result = await page.request.get("/api/v1/workspace/session", {
+    headers: { "X-Relay": "browser" },
+  });
+  expect(result.status()).toBe(401);
+});
