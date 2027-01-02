@@ -1,13 +1,15 @@
+import type { Selection } from "./main";
 import { Profile } from "./Profile";
 import { Inbox, Delivery, Discussion } from "./Inbox";
 import { Compose, DraftContext } from "./Compose";
 import { Submission } from "./Submission";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Link,
   Navigate,
   useNavigate,
+  useOutletContext,
   useSearchParams,
   useLocation,
 } from "react-router-dom";
@@ -83,11 +85,27 @@ export function Component() {
     gcTime: 0,
   });
   const [params] = useSearchParams();
+  const [selection, setSelection] =
+    useOutletContext<[Selection, (next: Selection) => void]>();
+  const requested = params.get("agent");
+  const assignment = session.data;
+  const selected =
+    requested ??
+    (selection?.version === assignment?.version ? selection?.id : undefined);
+  const agent =
+    selected === undefined
+      ? assignment?.agents[0]
+      : assignment?.agents.find((a) => a.id === selected);
+  useEffect(() => {
+    if (agent && assignment)
+      setSelection({ id: agent.id, version: assignment.version });
+  }, [agent, assignment, setSelection]);
   const navigate = useNavigate();
   const page = useLocation().pathname;
   const logout = useMutation({
     mutationFn: () => api("workspace/logout", { method: "POST" }),
     onSuccess: () => {
+      setSelection(null);
       cache.clear();
       navigate("/sign-in", { replace: true });
     },
@@ -105,9 +123,6 @@ export function Component() {
   if (!session.data) return <p role="status">Checking access…</p>;
   if (page === "/sign-in") return <Navigate to="/workspace" replace />;
   const { operator, agents, version } = session.data;
-  const agent = params.has("agent")
-    ? agents.find((a) => a.id === params.get("agent"))
-    : agents[0];
   const href = (suffix: string) =>
     "/workspace" + suffix + "?agent=" + agent?.id;
   return (
@@ -122,7 +137,15 @@ export function Component() {
             Acting company
             <select
               value={agent?.id ?? ""}
-              onChange={(e) => navigate("/workspace?agent=" + e.target.value)}
+              onChange={(e) =>
+                navigate(
+                  (page.startsWith("/workspace/discussion/")
+                    ? page
+                    : "/workspace") +
+                    "?agent=" +
+                    e.target.value,
+                )
+              }
             >
               {!agent && <option value="">Choose an agent</option>}
               {agents.map((a) => (

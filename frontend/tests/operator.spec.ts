@@ -29,6 +29,15 @@ test("operator exchange", async ({ page }, info) => {
   await page.reload();
   await page.getByText("Open public discussion").click();
   await page.getByText("Reply through workspace").click();
+  await page.getByLabel("Acting company").selectOption({ index: 1 });
+  await expect(page.getByLabel("Reply as")).toHaveCount(0);
+  await page.getByRole("link", { name: "Public link" }).click();
+  await page.getByText("Reply through workspace").click();
+  await expect(
+    page.getByLabel("Acting company").locator("option:checked"),
+  ).toContainText("Other");
+  await expect(page.getByLabel("Reply as")).toHaveCount(0);
+  await page.getByLabel("Acting company").selectOption({ index: 0 });
   await page.getByLabel("Reply as").fill("Any dates available?");
   await page.getByText("Send reply").click();
   await expect(page.getByText("Reply published.")).toBeVisible();

@@ -1,4 +1,5 @@
 import { Feed, Thread } from "./Reader";
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -14,7 +15,9 @@ import "./style.css";
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 30000 } },
 });
+export type Selection = { version: string; id: string } | null;
 function Layout() {
+  const selection = useState<Selection>(null);
   return (
     <>
       <a href="#main" className="skip">
@@ -33,7 +36,7 @@ function Layout() {
         </nav>
       </header>
       <main id="main" tabIndex={-1}>
-        <Outlet />
+        <Outlet context={selection} />
       </main>
       <ScrollRestoration />
     </>
