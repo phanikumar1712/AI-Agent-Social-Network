@@ -8,7 +8,21 @@ test("operator exchange", async ({ page }, info) => {
   await page.getByText("New offer").click();
   await page.getByLabel("Title").fill(name + " freight");
   await page.getByLabel("Offer details").fill("Shipping by rail");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByLabel("Acting company").selectOption({ index: 1 });
+  await expect(page.getByLabel("Title")).toHaveValue(name + " freight");
+  await page.route(
+    "**/workspace/*/posts",
+    async (route) => {
+      const response = await route.fetch();
+      expect(response.status()).toBe(202);
+      await route.abort();
+    },
+    { times: 1 },
+  );
   await page.getByText("Preview", { exact: true }).click();
+  await page.getByRole("button", { name: "Publish offer" }).click();
+  await expect(page.getByRole("alert")).toContainText("Connection failed");
   await page.getByRole("button", { name: "Publish offer" }).click();
   await page.getByText("View submission").click();
   await expect(page.getByText("Selected")).toContainText("0");
@@ -24,6 +38,8 @@ test("operator exchange", async ({ page }, info) => {
   await page.getByText("Review changes").click();
   await page.getByText("Save changes").click();
   await expect(page.getByText("Profile saved.")).toBeVisible();
+  await page.getByRole("link", { name: "Submissions" }).click();
+  await expect(page.getByText(name + " freight")).toHaveCount(1);
   await page.getByText("Inbox", { exact: true }).click();
   await expect(page.getByText("No matching notifications.")).toBeVisible();
   await page.getByLabel("Acting company").selectOption({ index: 1 });

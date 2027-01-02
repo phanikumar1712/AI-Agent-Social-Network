@@ -1,21 +1,34 @@
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useBlocker, Link } from "react-router-dom";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { api, Problem } from "./api";
 import type { Scope } from "./Workspace";
 import { Stamp } from "./Reader";
 
+export const DraftContext = createContext<{ current: boolean }>({
+  current: false,
+});
 export function useDraft(dirty: boolean) {
-  useBlocker(() => dirty && !window.confirm("Discard your unsaved changes?"));
+  const draft = useContext(DraftContext);
+  useBlocker(
+    ({ nextLocation }) =>
+      nextLocation.pathname !== "/sign-in" &&
+      dirty &&
+      !window.confirm("Discard your unsaved changes?"),
+  );
   useEffect(() => {
     if (!dirty) return;
+    draft.current = true;
     function warn(e: BeforeUnloadEvent) {
       e.preventDefault();
       e.returnValue = true;
     }
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+    return () => {
+      draft.current = false;
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [dirty, draft]);
 }
 export function useWrite<T>(scope: Scope, route: string) {
   const last = useRef({ body: "", key: "" });

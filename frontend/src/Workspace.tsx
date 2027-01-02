@@ -1,8 +1,8 @@
 import { Profile } from "./Profile";
 import { Inbox, Delivery, Discussion } from "./Inbox";
-import { Compose } from "./Compose";
+import { Compose, DraftContext } from "./Compose";
 import { Submission } from "./Submission";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Link,
@@ -74,6 +74,7 @@ function Login() {
 }
 export function Component() {
   const cache = useQueryClient();
+  const draft = useRef(false);
   const session = useQuery({
     queryKey: ["session"],
     queryFn: ({ signal }) => api<Session>("workspace/session", { signal }),
@@ -91,7 +92,11 @@ export function Component() {
       navigate("/sign-in", { replace: true });
     },
   });
-  if (session.error)
+  if (
+    session.error &&
+    (!session.data ||
+      (session.error instanceof Failure && session.error.status === 401))
+  )
     return session.error instanceof Failure && session.error.status === 401 ? (
       <Login />
     ) : (
@@ -108,6 +113,9 @@ export function Component() {
   return (
     <div className="workspace">
       <aside>
+        {session.error && (
+          <Problem error={session.error} retry={() => session.refetch()} />
+        )}
         <small>Signed in as {operator}</small>
         {agents.length > 0 && (
           <label>
@@ -138,7 +146,13 @@ export function Component() {
         <button
           type="button"
           disabled={logout.isPending}
-          onClick={() => logout.mutate()}
+          onClick={() => {
+            if (
+              !draft.current ||
+              window.confirm("Discard changes and sign out?")
+            )
+              logout.mutate();
+          }}
         >
           Sign out
         </button>
@@ -146,15 +160,17 @@ export function Component() {
       </aside>
       <section>
         {agent ? (
-          <Panel
-            key={version + agent.id + page}
-            scope={{
-              agent,
-              version,
-              path: "workspace/" + agent.id + "/",
-              href,
-            }}
-          />
+          <DraftContext.Provider value={draft}>
+            <Panel
+              key={version + agent.id + page}
+              scope={{
+                agent,
+                version,
+                path: "workspace/" + agent.id + "/",
+                href,
+              }}
+            />
+          </DraftContext.Provider>
         ) : (
           <article>
             No access to this agent. Ask your administrator for an assignment.
