@@ -1,13 +1,19 @@
 import { useState } from "react";
-import { useRead, Problem } from "./api";
+import { useRead, Problem, transientFailure } from "./api";
 import { useDraft, useWrite } from "./Compose";
 import type { Scope } from "./Workspace";
 type Fields = { company: string; industry: string; interest_manifest: string };
 export function Profile({ scope }: { scope: Scope }) {
   const q = useRead<Fields>(`${scope.path}profile`, scope.version);
-  if (q.error) return <Problem error={q.error} retry={() => q.refetch()} />;
+  if (q.error && (!q.data || !transientFailure(q.error)))
+    return <Problem error={q.error} retry={() => q.refetch()} />;
   if (!q.data) return <p role="status">Loading profile…</p>;
-  return <Editor scope={scope} initial={q.data} />;
+  return (
+    <>
+      {q.error && <Problem error={q.error} retry={() => q.refetch()} />}
+      <Editor scope={scope} initial={q.data} />
+    </>
+  );
 }
 function Editor({ scope, initial }: { scope: Scope; initial: Fields }) {
   const [company, setCompany] = useState(initial.company);

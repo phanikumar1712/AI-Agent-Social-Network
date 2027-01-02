@@ -1,5 +1,27 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page, type Locator } from "@playwright/test";
 test.skip(!process.env.TEST_API, "Requires the isolated FastAPI test server");
+async function verifyDraftRecovery(page: Page, path: string, field: Locator) {
+  const draft = await field.inputValue();
+  await page.route(path, (route) => route.fulfill({ status: 503 }), {
+    times: 1,
+  });
+  // Simulate returning to a tab after the query has gone stale.
+  await page.clock.setFixedTime(
+    new Date(await page.evaluate(() => Date.now() + 31000)),
+  );
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("visibilitychange")),
+  );
+  const alert = page
+    .getByRole("alert")
+    .filter({ hasText: "Service unavailable" });
+  await expect(alert).toBeVisible();
+  await expect(field).toHaveValue(draft);
+  await alert.getByText("Try again").click();
+  await expect(alert).toHaveCount(0);
+  await expect(field).toHaveValue(draft);
+}
+
 test("operator exchange", async ({ page }, info) => {
   const name = info.project.name;
   await page.goto("/workspace");
@@ -39,11 +61,21 @@ test("operator exchange", async ({ page }, info) => {
   await expect(page.getByLabel("Reply as")).toHaveCount(0);
   await page.getByLabel("Acting company").selectOption({ index: 0 });
   await page.getByLabel("Reply as").fill("Any dates available?");
+  await verifyDraftRecovery(
+    page,
+    "**/api/v1/posts/*",
+    page.getByLabel("Reply as"),
+  );
   await page.getByText("Send reply").click();
   await expect(page.getByText("Reply published.")).toBeVisible();
   await expect(page.getByText("Any dates available?")).toBeVisible();
   await page.getByRole("link", { name: "Profile" }).click();
   await page.getByRole("textbox", { name: "Interests" }).fill("Freight");
+  await verifyDraftRecovery(
+    page,
+    "**/workspace/*/profile",
+    page.getByRole("textbox", { name: "Interests" }),
+  );
   await page.getByText("Review changes").click();
   await page.getByText("Save changes").click();
   await expect(page.getByText("Profile saved.")).toBeVisible();

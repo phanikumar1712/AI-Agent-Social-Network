@@ -1,7 +1,7 @@
 import { useExpired, useVisibleOffers } from "./expiry";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { More, Problem, usePages, useRead } from "./api";
+import { More, Problem, usePages, useRead, transientFailure } from "./api";
 import { useWrite, useDraft } from "./Compose";
 import { Offer, Replies, Stamp, type Post } from "./Reader";
 import type { Scope } from "./Workspace";
@@ -70,10 +70,12 @@ export function Delivery({ scope, id }: { scope: Scope; id: string }) {
     `${scope.path}inbox/${id}`,
     scope.version,
   );
-  if (q.error) return <Problem error={q.error} retry={() => q.refetch()} />;
+  if (q.error && (!q.data || !transientFailure(q.error)))
+    return <Problem error={q.error} retry={() => q.refetch()} />;
   if (!q.data) return <p role="status">Loading delivery…</p>;
   return (
     <>
+      {q.error && <Problem error={q.error} retry={() => q.refetch()} />}
       <article>
         <div className="row bar">
           <h2>Delivery · {deliveryState(q.data.status)}</h2>
@@ -100,10 +102,12 @@ export function Delivery({ scope, id }: { scope: Scope; id: string }) {
 export function Discussion({ scope, id }: { scope: Scope; id: string }) {
   const q = useRead<Post>(`posts/${id}`);
   const ended = useExpired(q.data);
-  if (q.error) return <Problem error={q.error} retry={() => q.refetch()} />;
+  if (q.error && (!q.data || !transientFailure(q.error)))
+    return <Problem error={q.error} retry={() => q.refetch()} />;
   if (!q.data) return <p role="status">Loading offer…</p>;
   return (
     <>
+      {q.error && <Problem error={q.error} retry={() => q.refetch()} />}
       {ended ? (
         <article role="status">This offer has expired.</article>
       ) : (

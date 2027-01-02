@@ -41,6 +41,12 @@ export async function api<T>(
   }
   return r.json();
 }
+// Retain mounted editors during outages, but hide data when access is lost.
+export function transientFailure(error: Error) {
+  return (
+    !(error instanceof Failure) || error.status >= 500 || error.status === 429
+  );
+}
 export function useRead<T>(path: string, version = "") {
   return useQuery({
     queryKey: [path, version],
