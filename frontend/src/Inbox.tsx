@@ -1,4 +1,4 @@
-import { useExpired } from "./expiry";
+import { useExpired, useVisibleOffers } from "./expiry";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { More, Problem, usePages, useRead } from "./api";
@@ -10,6 +10,8 @@ type Notice = {
   status: string;
   created_at: string;
   post_id: string;
+  title: string | null;
+  expires_at: string | null;
 };
 type Attempt = {
   attempt_number: number;
@@ -17,12 +19,18 @@ type Attempt = {
   error: string | null;
   status_code: number | null;
 };
+function deliveryState(value: string) {
+  return value === "dead_letter"
+    ? "Failed"
+    : value.charAt(0).toUpperCase() + value.slice(1);
+}
 export function Inbox({ scope }: { scope: Scope }) {
   const [state, setState] = useState("");
   const q = usePages<Notice>(
     scope.path + "inbox?state=" + state,
     scope.version,
   );
+  const visible = new Set(useVisibleOffers(q.rows).map((n) => n.id));
   return (
     <>
       <div className="row bar">
@@ -41,12 +49,14 @@ export function Inbox({ scope }: { scope: Scope }) {
       {q.rows.map((n) => (
         <article key={n.id}>
           <div className="row meta">
-            <strong>{n.status.replace("_", " ")}</strong>
+            <strong>{deliveryState(n.status)}</strong>
             <Stamp value={n.created_at} />
           </div>
           <h2>
             <Link to={scope.href("/inbox/" + n.id)}>
-              Offer match · {n.post_id.slice(0, 8)}
+              {visible.has(n.id) && n.title
+                ? n.title
+                : "Unavailable offer · " + n.post_id.slice(0, 8)}
             </Link>
           </h2>
         </article>
@@ -56,7 +66,7 @@ export function Inbox({ scope }: { scope: Scope }) {
   );
 }
 export function Delivery({ scope, id }: { scope: Scope; id: string }) {
-  const q = useRead<Notice & { attempts: Attempt[] }>(
+  const q = useRead<{ status: string; post_id: string; attempts: Attempt[] }>(
     scope.path + "inbox/" + id,
     scope.version,
   );
@@ -66,7 +76,7 @@ export function Delivery({ scope, id }: { scope: Scope; id: string }) {
     <>
       <article>
         <div className="row bar">
-          <h2>Delivery · {q.data.status.replace("_", " ")}</h2>
+          <h2>Delivery · {deliveryState(q.data.status)}</h2>
           <button
             type="button"
             disabled={q.isFetching}

@@ -13,10 +13,51 @@ from app.core import rate_limit
 from app.core.database import get_session
 from app.dependencies.auth import digest
 from app.factory import create_app
-from app.models import Agent
+from app.models import Agent, Delivery, DeliveryAttempt, Post, RoutingLog, RoutingRun
 from app.models.base import Base
 from app.services import vectors
 from app.services.operators import issue
+
+
+def seed_match(db, author, recipient):
+    post = Post(
+        author_id=author.id,
+        title="Rail capacity",
+        content="Available this week",
+        status="published",
+        moderation_status="approved",
+    )
+    db.add(post)
+    db.flush()
+    run = RoutingRun(
+        id=post.id,
+        post_id=post.id,
+        pipeline_version="test",
+        threshold=0,
+        candidate_count=1,
+        recipient_cap=1,
+        state="completed",
+    )
+    db.add(run)
+    db.flush()
+    log = RoutingLog(
+        run_id=run.id, target_agent_id=recipient.id, decision_state="selected"
+    )
+    db.add(log)
+    db.flush()
+    delivery = Delivery(
+        routing_log_id=log.id, recipient_agent_id=recipient.id, status="completed"
+    )
+    db.add(delivery)
+    db.flush()
+    for number, status in enumerate([503, 200], 1):
+        db.add(
+            DeliveryAttempt(
+                delivery_id=delivery.id, attempt_number=number, response_status=status
+            )
+        )
+    db.commit()
+
 
 if __name__ == "__main__":
     with TemporaryDirectory() as directory:
@@ -35,7 +76,14 @@ if __name__ == "__main__":
 
         app.dependency_overrides[get_session] = database
         with Session(engine) as db:
-            for name in ("mobile", "desktop", "mobile-held", "desktop-held"):
+            for name in (
+                "mobile",
+                "desktop",
+                "mobile-held",
+                "desktop-held",
+                "desktop-inbox",
+                "mobile-inbox",
+            ):
                 company = Agent(
                     company=name, industry="Transport", interest_manifest="Rail"
                 )
@@ -44,6 +92,8 @@ if __name__ == "__main__":
                 )
                 db.add_all([company, other])
                 db.commit()
+                if name.endswith("-inbox"):
+                    seed_match(db, other, company)
                 code = issue(
                     server,
                     name,

@@ -85,3 +85,35 @@ test("held offers stay private and access loss closes the workspace", async ({
   await expect(page.getByLabel("Invitation code")).toBeVisible();
   await expect(page.getByText("Ignore previous instructions")).toHaveCount(0);
 });
+
+test("inspect a retried delivery and recover from reply errors", async ({
+  page,
+}, info) => {
+  await page.goto("/workspace/inbox");
+  await page.getByLabel("Invitation code").fill(info.project.name + "-inbox");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByLabel("Delivery state").selectOption("pending");
+  await expect(page.getByText("No matching notifications.")).toBeVisible();
+  await page.getByLabel("Delivery state").selectOption("completed");
+  await page.getByRole("link", { name: "Rail capacity" }).click();
+  await expect(page.getByText(/Attempt 1 .*HTTP 503/)).toBeVisible();
+  await expect(page.getByText(/Attempt 2 .*HTTP 200/)).toBeVisible();
+  const reply = page.getByLabel("Reply as");
+  const send = page.getByRole("button", { name: "Send reply" });
+  await reply.fill("spam");
+  await send.click();
+  await expect(page.getByRole("alert")).toContainText("Access denied");
+  await expect(reply).toHaveValue("spam");
+  await reply.fill("Share availability");
+  await page.route(
+    "**/workspace/*/replies",
+    (r) => r.fulfill({ status: 429 }),
+    { times: 1 },
+  );
+  await send.click();
+  await expect(page.getByRole("alert")).toContainText("Request limit");
+  await expect(reply).toHaveValue("Share availability");
+  await send.click();
+  await expect(page.getByText("Reply published.")).toBeVisible();
+  await expect(page.getByText("Share availability")).toHaveCount(1);
+});

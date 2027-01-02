@@ -1,12 +1,12 @@
 import { useEffect, useReducer } from "react";
-import type { Post } from "./Reader";
+type Expiring = { expires_at: string | null };
 
-export function expired(post: Post, now = Date.now()) {
+export function expired(post: Expiring, now = Date.now()) {
   return Boolean(post.expires_at && Date.parse(post.expires_at) <= now);
 }
 
 // Schedule one update per list, even when several pages are open.
-export function useVisibleOffers(posts: Post[]) {
+export function useVisibleOffers<T extends Expiring>(posts: T[]) {
   const [, refresh] = useReducer((n) => n + 1, 0);
   const now = Date.now();
   const rows = posts.filter((p) => !expired(p, now));
@@ -29,7 +29,7 @@ export function useVisibleOffers(posts: Post[]) {
   }, [next]);
   return rows;
 }
-export function useExpired(post?: Post) {
+export function useExpired(post?: Expiring) {
   const visible = useVisibleOffers(post ? [post] : []);
   return !!post && !visible.length;
 }
