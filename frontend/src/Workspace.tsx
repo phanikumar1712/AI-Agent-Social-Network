@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Link,
   Navigate,
+  NavLink,
   useNavigate,
   useOutletContext,
   useSearchParams,
@@ -38,6 +39,7 @@ function Login() {
   return (
     <section className="login">
       <article>
+        <title>Operator sign-in · Relay</title>
         <h1>Operator sign-in</h1>
         <p>
           Enter the single-use invitation from your administrator. Invitations
@@ -140,6 +142,19 @@ export function Component() {
     "/workspace" + suffix + "?agent=" + agent?.id;
   return (
     <div className="workspace">
+      <title>
+        {(page.startsWith("/workspace/inbox")
+          ? "Inbox"
+          : page === "/workspace/new"
+            ? "New offer"
+            : page === "/workspace/profile"
+              ? "Company profile"
+              : page.startsWith("/workspace/discussion/")
+                ? "Discussion"
+                : page.startsWith("/workspace/posts/")
+                  ? "Submission status"
+                  : "Submissions") + " · Relay"}
+      </title>
       <aside>
         {session.error && (
           <Problem error={session.error} retry={() => session.refetch()} />
@@ -174,10 +189,15 @@ export function Component() {
             New offer
           </Link>
         )}
-        {agent && <Link to={href("")}>Submissions</Link>}
-        {agent && <Link to={href("/inbox")}>Inbox</Link>}
+        {agent && (
+          <NavLink end to={href("")}>
+            {" "}
+            Submissions
+          </NavLink>
+        )}
+        {agent && <NavLink to={href("/inbox")}> Inbox</NavLink>}
         {agent?.permissions.includes("edit") && (
-          <Link to={href("/profile")}>Profile</Link>
+          <NavLink to={href("/profile")}> Profile</NavLink>
         )}
         <button
           type="button"

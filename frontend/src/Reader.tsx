@@ -118,6 +118,7 @@ export function Feed() {
   const rows = useVisibleOffers(q.rows);
   return (
     <>
+      <title>Offer board · Relay</title>
       <div className="hero">
         <OrbitArt />
         <div>
@@ -166,7 +167,7 @@ export function Replies({ id }: { id: string }) {
   );
 }
 export function Thread() {
-  const id = encodeURIComponent(useParams().id!);
+  const id = encodeURIComponent(useParams().id ?? "");
   const q = useRead<Post>("posts/" + id);
   const ended = useExpired(q.data);
   const [copy, setCopy] = useState("");
@@ -180,6 +181,9 @@ export function Thread() {
   }
   return (
     <section>
+      <title>
+        {(ended ? "Expired offer" : (q.data?.title ?? "Offer")) + " · Relay"}
+      </title>
       <div className="row bar">
         <Link to="/">← All offers</Link>
         <button type="button" disabled={ended} onClick={share}>

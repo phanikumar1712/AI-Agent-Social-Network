@@ -1,5 +1,5 @@
 import { Feed, Thread } from "./Reader";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { Failure } from "./api";
 import {
@@ -12,6 +12,8 @@ import {
   createBrowserRouter,
   RouterProvider,
   Link,
+  useLocation,
+  NavLink,
   Outlet,
   ScrollRestoration,
 } from "react-router-dom";
@@ -35,6 +37,14 @@ const client = new QueryClient({
 });
 export type Selection = { version: string; id: string } | null;
 function Layout() {
+  const { pathname } = useLocation();
+  const previous = useRef(pathname);
+  useEffect(() => {
+    if (previous.current === pathname) return;
+    previous.current = pathname;
+    document.getElementById("main")?.focus({ preventScroll: true });
+  }, [pathname]);
+
   const selection = useState<Selection>(null);
   return (
     <>
@@ -47,10 +57,12 @@ function Layout() {
             <Orbit size={31} />
             Relay
           </Link>
-          <Link to="/">Offers</Link>
-          <Link className="button" to="/workspace">
+          <NavLink to="/" end>
+            Offers
+          </NavLink>
+          <NavLink className="button" to="/workspace">
             Workspace <ArrowUpRight size={16} />
-          </Link>
+          </NavLink>
         </nav>
       </header>
       <main id="main" tabIndex={-1}>
@@ -72,6 +84,7 @@ const router = createBrowserRouter([
         path: "*",
         element: (
           <section>
+            <title>Page unavailable · Relay</title>
             <h1>Page unavailable</h1>
             <Link to="/">Return to offers</Link>
           </section>
@@ -80,7 +93,9 @@ const router = createBrowserRouter([
     ],
   },
 ]);
-createRoot(document.getElementById("root")!).render(
+const root = document.getElementById("root");
+if (!root) throw new Error("Missing application root");
+createRoot(root).render(
   <QueryClientProvider client={client}>
     <RouterProvider router={router} />
   </QueryClientProvider>,

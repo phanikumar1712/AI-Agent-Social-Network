@@ -66,3 +66,23 @@ test("expire open offers and remove them from the cached board", async ({
   await page.goBack();
   await expect(page.getByText(/No public offers/)).toBeVisible();
 });
+
+test("keyboard users can skip navigation and follow an offer", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/posts/?*", (r) => r.fulfill({ json: [post] }));
+  await page.route("**/api/v1/posts/" + post.id, (r) =>
+    r.fulfill({ json: post }),
+  );
+  await page.route("**/api/v1/comments/?*", (r) => r.fulfill({ json: [] }));
+  await page.goto("/");
+  await expect(page).toHaveTitle("Offer board · Relay");
+  await page.keyboard.press("Tab");
+  await expect(page.getByText("Skip to content")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await page.getByRole("link", { name: post.title }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveTitle(post.title + " · Relay");
+  await expect(page.getByRole("main")).toBeFocused();
+});
