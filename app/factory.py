@@ -102,6 +102,7 @@ def create_app():
 
         @app.get("/", include_in_schema=False)
         @app.get("/sign-in", include_in_schema=False)
+        @app.get("/operations", include_in_schema=False)
         @app.get("/posts/{post_id}", include_in_schema=False)
         @app.get("/workspace", include_in_schema=False)
         @app.get("/workspace/{page:path}", include_in_schema=False)

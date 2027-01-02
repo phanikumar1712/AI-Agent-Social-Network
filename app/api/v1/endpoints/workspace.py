@@ -103,6 +103,7 @@ def session(grant: Grant, db: Database):
             )
     return {
         "operator": grant["operator"],
+        "operations": grant.get("operations", False),
         "agents": agents,
         "version": grant["version"],
     }

@@ -149,3 +149,32 @@ def test_recipient_history_and_owner_counts(client, operator, db):
     attempts = client.get(inbox + "/" + delivery.id)
     assert len(attempts.json()["attempts"]) == 2
     assert "private URL" not in attempts.text
+
+
+def test_platform_only_telemetry(client, operator, monkeypatch):
+    from app.api.v1.endpoints import operations
+    from sqlalchemy.exc import SQLAlchemyError
+
+    server, a, _ = operator
+    signin(client, server, a, ["edit", "publish", "reply"])
+    url = base + "/operations"
+    assert client.get(url).status_code == 403
+    code = issue(server, "platform", {}, operations=True)
+    assert client.post(base + "/login", json={"code": code}).is_success
+    assert client.get(url).status_code == 403
+    session = client.get(base + "/session").json()
+    assert session["operations"] and not session["agents"]
+    client.headers["X-Assignment"] = session["version"]
+    server.hset(operations.stream() + ":workers", "routing:seen", "42")
+    result = client.get(url).json()
+    assert result["workers"] == {"publish": None, "routing": 42, "webhook": None}
+    assert result["dead_letters"] == 0
+    assert result["queues"]["publish"]["depth"] == 0
+
+    def offline(*args):
+        raise SQLAlchemyError()
+
+    monkeypatch.setattr(operations, "queue_metrics", offline)
+    result = client.get(url).json()
+    assert result["queues"] is None and result["dead_letters"] is None
+    assert result["workers"]["routing"] == 42

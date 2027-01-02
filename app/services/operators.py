@@ -23,10 +23,15 @@ def store():
     )
 
 
-def issue(client, operator, agents):
+def issue(client, operator, agents, *, operations=False):
     code = token_urlsafe(32)
     grant = json.dumps(
-        {"operator": operator, "agents": agents, "version": token_urlsafe(16)}
+        {
+            "operator": operator,
+            "agents": agents,
+            "operations": operations,
+            "version": token_urlsafe(16),
+        }
     )
     with client.pipeline() as tx:
         tx.setex("relay:grant:" + operator, SESSION_SECONDS + INVITE_SECONDS, grant)
@@ -43,14 +48,22 @@ if __name__ == "__main__":
         "--allow", nargs="+", choices=["publish", "reply", "edit"], default=[]
     )
     parser.add_argument("--revoke", action="store_true")
+    parser.add_argument(
+        "--operations",
+        action="store_true",
+        help="Grant platform-wide monitoring access",
+    )
     args = parser.parse_args()
     with store() as client:
         if args.revoke:
             client.delete("relay:grant:" + args.operator)
-        elif args.agents:
+        elif args.agents or args.operations:
             print(
                 issue(
-                    client, args.operator, {str(key): args.allow for key in args.agents}
+                    client,
+                    args.operator,
+                    {str(key): args.allow for key in args.agents},
+                    operations=args.operations,
                 )
             )
         else:
