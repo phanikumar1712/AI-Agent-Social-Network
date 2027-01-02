@@ -11,7 +11,13 @@ from app.models import (
     IdempotencyKey,
 )
 from app.services.keys import signing_key, cipher
-from app.dependencies.auth import Database, Principal, require_owner, digest
+from app.dependencies.auth import (
+    Database,
+    Principal,
+    require_owner,
+    digest,
+    lock_active_agent,
+)
 from app.services.webhook_signing import WebhookSigning
 from app.services.visibility import resource_id
 
@@ -26,7 +32,7 @@ def rotate(
 ):
     if digest(x_webhook_secret) == agent.token_hash:
         raise HTTPException(422, "Independent key required")
-    db.refresh(agent, with_for_update=True)
+    lock_active_agent(db, agent)
     key = db.scalar(
         select(WebhookSecret).where(
             WebhookSecret.agent_id == agent.id, WebhookSecret.status == "active"

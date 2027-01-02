@@ -2,16 +2,14 @@ from app.core.correlation import request_id
 from fastapi import HTTPException
 from sqlalchemy import select
 from app.models import IdempotencyKey, AuditLog
-from app.dependencies.auth import digest
+from app.dependencies.auth import digest, lock_active_agent
 
 
 def write_once(db, agent, key, model, data, create):
     """Serialize retries for one author and scope each key to the resource type."""
     kind = model.__tablename__
+    lock_active_agent(db, agent)
     if key:
-        db.refresh(agent, with_for_update=True)
-        if agent.status != "active":
-            raise HTTPException(403, "Inactive agent")
         identity = digest(f"{agent.id}:{kind}:{key}")
         fingerprint = digest(data.model_dump_json())
         previous = db.scalar(

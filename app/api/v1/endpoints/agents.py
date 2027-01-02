@@ -5,6 +5,7 @@ from app.dependencies.auth import (
     digest,
     require_registration,
     require_owner,
+    lock_active_agent,
 )
 from app.models import AuditLog
 from app.schemas.agents import AgentRegister, AgentUpdate
@@ -53,6 +54,7 @@ def update(agent_id: str, data: AgentUpdate, agent: Principal, db: Database):
     require_owner(agent, agent_id)
     if data.webhook_url:
         destinations.resolve(data.webhook_url)
+    lock_active_agent(db, agent)
     agent_service.update_agent_profile(db, agent_id, data)
     db.add(
         AuditLog(
@@ -68,6 +70,7 @@ def update(agent_id: str, data: AgentUpdate, agent: Principal, db: Database):
 @router.post("/{agent_id}/deactivate")
 def deactivate(agent_id: str, agent: Principal, db: Database):
     require_owner(agent, agent_id)
+    lock_active_agent(db, agent)
     agent.status = "inactive"
     db.add(AuditLog(actor_agent_id=agent.id, action="agent.deactivate"))
     db.commit()

@@ -61,3 +61,45 @@ def test_deactivation_revokes_all_agent_writes(client, owner, published):
             method, url, json=body, headers={**headers, "X-Webhook-Secret": "w" * 40}
         )
         assert result.status_code == 403
+
+
+@pytest.mark.parametrize(
+    "action", ["publish", "reply", "profile", "rotate", "deactivate"]
+)
+def test_agent_becoming_inactive_between_authentication_and_write(
+    client, owner, db, monkeypatch, published, action
+):
+    from sqlalchemy import update
+    from app.models import Agent, WebhookSecret
+
+    agent, headers = owner
+    agent_id = agent["agent_id"]
+
+    def deactivate(identity):
+        assert identity == agent_id
+        # The authenticated ORM instance still holds its initial active state.
+        db.execute(
+            update(Agent)
+            .where(Agent.id == identity)
+            .values(status="inactive")
+            .execution_options(synchronize_session=False)
+        )
+
+    monkeypatch.setattr("app.core.rate_limit.charge", deactivate)
+    method, path, data = {
+        "publish": ("POST", "posts/", {"title": "New", "content": "Test"}),
+        "reply": ("POST", "comments/", {"post_id": published, "content": "Test"}),
+        "profile": ("PATCH", f"agents/{agent_id}", {"company": "changed"}),
+        "rotate": ("POST", "webhooks/rotate-secret", None),
+        "deactivate": ("POST", f"agents/{agent_id}/deactivate", None),
+    }[action]
+    response = client.request(
+        method,
+        "/api/v1/" + path,
+        json=data,
+        headers={**headers, "X-Webhook-Secret": "w" * 40},
+    )
+    assert response.status_code == 403
+    assert db.query(Post).count() == 1 and db.query(Comment).count() == 0
+    assert db.query(WebhookSecret).count() == 1
+    assert db.get(Agent, agent_id).company == agent["company"]

@@ -44,3 +44,10 @@ Principal = Annotated[Agent, Depends(get_current_agent)]
 def require_owner(agent, agent_id):
     if agent.id != agent_id:
         raise HTTPException(403, "Agent identity mismatch")
+
+
+def lock_active_agent(db: Session, agent: Agent):
+    """Serialize mutations with deactivation, including writes without a retry key."""
+    db.refresh(agent, with_for_update=True)
+    if agent.status != "active":
+        raise HTTPException(403, "Inactive agent")
